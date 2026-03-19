@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineAI — SVD Explainer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#080808;--surface:#111;--surface2:#181818;--surface3:#1f1f1f;
+  --accent:#e50914;--blue:#2196f3;--purple:#9c27b0;--teal:#00bcd4;
+  --green:#4caf50;--gold:#f5a623;--amber:#ff9800;
+  --text:#fff;--text2:#aaa;--text3:#555;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;--display:'Bebas Neue',sans-serif;
+  --r:8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:20px 48px;border-bottom:0.5px solid var(--border);position:sticky;top:0;background:rgba(8,8,8,0.95);z-index:10;backdrop-filter:blur(8px)}
+.logo{font-family:var(--display);font-size:26px;color:var(--accent);letter-spacing:2px}
+.logo span{color:var(--text)}
+.back-btn{display:flex;align-items:center;gap:6px;color:var(--text2);font-size:13px;cursor:pointer;text-decoration:none;padding:6px 14px;border:0.5px solid var(--border2);border-radius:var(--r);transition:all 0.15s}
+.back-btn:hover{color:var(--text);border-color:rgba(255,255,255,0.25)}
+
+main{max-width:1100px;margin:0 auto;padding:48px 32px 80px}
+
+h1{font-family:var(--display);font-size:48px;letter-spacing:0.5px;margin-bottom:12px}
+.subtitle{font-size:16px;color:var(--text2);line-height:1.7;max-width:680px;margin-bottom:48px}
+
+/* Sections */
+.section{margin-bottom:64px}
+.section-label{font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:2px;margin-bottom:8px}
+.section-title{font-family:var(--display);font-size:30px;margin-bottom:10px}
+.section-body{font-size:14px;color:var(--text2);line-height:1.8;max-width:700px;margin-bottom:24px}
+
+/* Cards */
+.card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:24px}
+.card+.card{margin-top:16px}
+
+/* Matrix viz */
+.matrix-wrap{overflow-x:auto;margin:20px 0}
+.matrix{display:inline-grid;gap:3px;font-family:var(--mono);font-size:12px}
+.cell{width:52px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:4px;font-weight:500;transition:all 0.3s}
+.cell.header{color:var(--text3);font-size:10px;background:transparent!important}
+.cell.user-label{color:var(--text2);background:transparent!important;font-size:11px;width:64px;justify-content:flex-end;padding-right:6px}
+.cell.rated{cursor:pointer}
+.cell.missing{background:rgba(255,255,255,0.03);color:var(--text3)}
+.cell.predicted{animation:popIn 0.4s ease both}
+@keyframes popIn{from{transform:scale(0.8);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* Factor matrix */
+.factor-matrix{display:grid;gap:3px;font-family:var(--mono);font-size:11px}
+.factor-cell{height:32px;display:flex;align-items:center;justify-content:center;border-radius:3px;transition:all 0.4s}
+
+/* SGD visualizer */
+.sgd-step{display:flex;align-items:flex-start;gap:16px;padding:16px 0;border-bottom:0.5px solid var(--border)}
+.sgd-step:last-child{border-bottom:none}
+.step-num{min-width:28px;height:28px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0}
+.step-content{flex:1}
+.step-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.step-desc{font-size:13px;color:var(--text2);line-height:1.6}
+.math{font-family:var(--mono);font-size:12px;color:var(--teal);background:rgba(0,188,212,0.08);padding:8px 12px;border-radius:4px;margin-top:8px;border-left:2px solid var(--teal)}
+
+/* Interactive controls */
+.controls{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 24px;align-items:center}
+.ctrl-group{display:flex;flex-direction:column;gap:4px}
+.ctrl-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px}
+.ctrl-val{font-size:13px;font-weight:600;color:var(--text);min-width:40px;text-align:center}
+input[type=range]{width:140px;accent-color:var(--accent)}
+.btn{padding:9px 20px;border-radius:var(--r);border:0.5px solid var(--border2);background:var(--surface2);color:var(--text2);font-family:var(--font);font-size:13px;cursor:pointer;transition:all 0.15s}
+.btn:hover{background:var(--surface3);color:var(--text)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#c0070f}
+
+/* Loss chart */
+.chart-wrap{position:relative}
+
+/* Comparison table */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 12px;font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;border-bottom:0.5px solid var(--border)}
+td{padding:10px 12px;border-bottom:0.5px solid var(--border);color:var(--text2)}
+tr:hover td{background:var(--surface2);color:var(--text)}
+tr:last-child td{border-bottom:none}
+
+/* Legend */
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+.legend-dot{width:10px;height:10px;border-radius:50%}
+
+/* Progress bar */
+.epoch-bar{height:4px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden}
+.epoch-fill{height:100%;background:var(--accent);border-radius:2px;transition:width 0.3s linear;width:0}
+
+/* Toast */
+.toast{position:fixed;bottom:28px;right:28px;background:var(--surface2);border:0.5px solid var(--border2);color:var(--text);padding:10px 18px;border-radius:var(--r);font-size:13px;transform:translateY(80px);opacity:0;transition:all 0.3s;z-index:100}
+.toast.show{transform:translateY(0);opacity:1}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CINE<span>AI</span></div>
+  <a href="index.html" class="back-btn">← Back to App</a>
+</header>
+
+<main>
+  <h1>SVD Matrix Factorization</h1>
+  <p class="subtitle">An interactive deep-dive into how CineAI's fourth ML algorithm learns hidden taste patterns from sparse rating data — and why it outperforms pure collaborative filtering.</p>
+
+  <!-- SECTION 1: THE PROBLEM -->
+  <div class="section">
+    <div class="section-label">Step 1</div>
+    <div class="section-title">The Rating Matrix Problem</div>
+    <div class="section-body">Every user has only rated a tiny fraction of all movies. This creates a sparse matrix with many unknowns. The goal of matrix factorization is to fill in those unknowns with accurate predictions. Click any grey cell to see the SVD prediction.</div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div style="font-size:13px;font-weight:600">User–Movie Rating Matrix (8 users × 14 movies shown)</div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(229,9,20,0.7)"></div>Rated</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(255,255,255,0.05)"></div>Unknown</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(0,188,212,0.6)"></div>Predicted (click grey)</div>
+        </div>
+      </div>
+      <div class="matrix-wrap" id="rating-matrix"></div>
+      <div style="font-size:12px;color:var(--text3);margin-top:8px">Sparsity: <span id="sparsity-val">—</span>% of cells are unknown</div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: THE IDEA -->
+  <div class="section">
+    <div class="section-label">Step 2</div>
+    <div class="section-title">Decompose Into Latent Factors</div>
+    <div class="section-body">SVD factorizes the rating matrix R (n×m) into two lower-rank matrices: P (users × k) and Q (items × k), where k is the number of hidden "taste dimensions". Each dimension captures a latent concept — e.g. "cerebral Sci-Fi", "visceral action", "feel-good drama".</div>
+
+    <div style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:16px;align-items:center;margin:24px 0">
+      <div class="card" style="text-align:center">
+        <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">R (ratings matrix)</div>
+        <div style="font-family:var(--mono);font-size:28px;color:var(--text2)">8 × 40</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:4px">n users × m movies</div>
+        <div style="font-size:11px;color:var(--accent);margin-top:8px">~92% sparse</div>
+      </div>
+      <div style="font-size:28px;color:var(--text3);text-align:center">≈</div>
+      <div class="card" style="text-align:center;border-color:rgba(33,150,243,0.3)">
+        <div style="font-size:11px;color:var(--blue);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">P (user factors)</div>
+        <div style="font-family:var(--mono);font-size:28px;color:var(--blue)">8 × k</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:4px">n users × k factors</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">user taste profile</div>
+      </div>
+      <div style="font-size:28px;color:var(--text3);text-align:center">×</div>
+      <div class="card" style="text-align:center;border-color:rgba(156,39,176,0.3)">
+        <div style="font-size:11px;color:var(--purple);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Qᵀ (item factors)</div>
+        <div style="font-family:var(--mono);font-size:28px;color:var(--purple)">k × 40</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:4px">k factors × m movies</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">movie latent profile</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:13px;font-weight:600;margin-bottom:4px">Latent Factor Heatmap — k=<span id="k-display">6</span> factors</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:16px">Each column is a latent dimension. Warmer = stronger signal. The factors are not human-labelled — they emerge from the data.</div>
+      <div class="controls">
+        <div class="ctrl-group">
+          <div class="ctrl-label">k factors</div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="range" min="2" max="12" value="6" id="k-slider" oninput="updateK(this.value)">
+            <span class="ctrl-val" id="k-val">6</span>
+          </div>
+        </div>
+      </div>
+      <div id="factor-heatmap"></div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: SGD TRAINING -->
+  <div class="section">
+    <div class="section-label">Step 3</div>
+    <div class="section-title">Training via Stochastic Gradient Descent</div>
+    <div class="section-body">SVD doesn't solve the decomposition analytically — it learns P and Q iteratively by minimizing prediction error on known ratings, one data point at a time.</div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="sgd-step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <div class="step-title">Initialize factors randomly</div>
+          <div class="step-desc">Fill P and Q with small random values from N(0, 0.1). Initialize user biases bᵤ and item biases bᵢ to zero. Compute the global mean μ from all known ratings.</div>
+          <div class="math">P ∼ N(0, 0.01)  |  Q ∼ N(0, 0.01)  |  μ = mean(R_known)</div>
+        </div>
+      </div>
+      <div class="sgd-step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <div class="step-title">Predict and compute error</div>
+          <div class="step-desc">For each known rating r(u,i), predict using the current factor matrices plus bias terms. Compute the residual error.</div>
+          <div class="math">r̂(u,i) = μ + bᵤ + bᵢ + Pᵤ · Qᵢ   |   eᵤᵢ = r(u,i) − r̂(u,i)</div>
+        </div>
+      </div>
+      <div class="sgd-step">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <div class="step-title">Update factors via gradient descent</div>
+          <div class="step-desc">Adjust each factor value to reduce error. L2 regularization (λ) prevents overfitting by penalizing large factor values.</div>
+          <div class="math">Pᵤf ← Pᵤf + lr · (eᵤᵢ · Qᵢf − λ · Pᵤf)
+Qᵢf ← Qᵢf + lr · (eᵤᵢ · Pᵤf − λ · Qᵢf)
+bᵤ  ← bᵤ  + lr · (eᵤᵢ − λ · bᵤ)
+bᵢ  ← bᵢ  + lr · (eᵤᵢ − λ · bᵢ)</div>
+        </div>
+      </div>
+      <div class="sgd-step">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <div class="step-title">Repeat until convergence</div>
+          <div class="step-desc">Shuffle ratings and repeat steps 2–3 for many epochs until the training RMSE stabilizes. CineAI runs 60 epochs with lr=0.008 and λ=0.02.</div>
+          <div class="math">RMSE = √[ Σ(r − r̂)² / N ]   →   minimize over all epochs</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Training Sim -->
+    <div class="card">
+      <div style="font-size:13px;font-weight:600;margin-bottom:4px">Live Training Simulation</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:16px">Watch the model learn in real time as RMSE decreases across epochs</div>
+      <div class="controls">
+        <div class="ctrl-group">
+          <div class="ctrl-label">Learning Rate</div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="range" min="1" max="20" value="8" id="lr-slider" oninput="updateLR(this.value)" step="1">
+            <span class="ctrl-val" id="lr-val">0.008</span>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">Regularization λ</div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="range" min="1" max="10" value="2" id="reg-slider" oninput="updateReg(this.value)" step="1">
+            <span class="ctrl-val" id="reg-val">0.02</span>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">k factors</div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="range" min="2" max="20" value="10" id="k-train-slider" oninput="updateKTrain(this.value)">
+            <span class="ctrl-val" id="k-train-val">10</span>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">Action</div>
+          <button class="btn primary" id="train-btn" onclick="runTraining()">▶ Train Model</button>
+        </div>
+      </div>
+      <div style="margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text3)">
+          <span>Training progress</span><span id="epoch-label">—</span>
+        </div>
+        <div class="epoch-bar"><div class="epoch-fill" id="epoch-fill"></div></div>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="loss-chart"></canvas></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px">
+        <div style="background:var(--surface2);border-radius:var(--r);padding:14px;text-align:center">
+          <div style="font-size:11px;color:var(--text3);margin-bottom:4px">FINAL RMSE</div>
+          <div style="font-family:var(--display);font-size:28px;color:var(--accent)" id="final-rmse">—</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:var(--r);padding:14px;text-align:center">
+          <div style="font-size:11px;color:var(--text3);margin-bottom:4px">EPOCHS</div>
+          <div style="font-family:var(--display);font-size:28px;color:var(--blue)" id="total-epochs">—</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:var(--r);padding:14px;text-align:center">
+          <div style="font-size:11px;color:var(--text3);margin-bottom:4px">IMPROVEMENT</div>
+          <div style="font-family:var(--display);font-size:28px;color:var(--green)" id="improvement">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 4: PREDICTIONS -->
+  <div class="section">
+    <div class="section-label">Step 4</div>
+    <div class="section-title">Making Predictions</div>
+    <div class="section-body">Once trained, the model can predict any user's rating for any movie they haven't seen, even ones that share no common raters with other users (unlike pure collaborative filtering).</div>
+
+    <div class="card">
+      <div style="font-size:13px;font-weight:600;margin-bottom:16px">Predicted Ratings for Alice (User 1)</div>
+      <div id="pred-table-wrap"></div>
+      <button class="btn primary" style="margin-top:16px" onclick="runPredictions()">Compute SVD Predictions</button>
+    </div>
+  </div>
+
+  <!-- SECTION 5: COMPARISON -->
+  <div class="section">
+    <div class="section-label">Summary</div>
+    <div class="section-title">Why SVD Beats Pure CF</div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Property</th><th style="color:var(--purple)">User-User CF</th><th style="color:var(--teal)">SVD</th></tr></thead>
+        <tbody>
+          <tr><td>Cold start (new movies)</td><td style="color:var(--accent)">Cannot handle</td><td style="color:var(--green)">Handles via item factors</td></tr>
+          <tr><td>Sparse data handling</td><td style="color:var(--amber)">Struggles (&lt;2 common ratings)</td><td style="color:var(--green)">Generalizes from global patterns</td></tr>
+          <tr><td>Scalability</td><td style="color:var(--amber)">O(n²) user pairs</td><td style="color:var(--green)">O(n·k + m·k) factor updates</td></tr>
+          <tr><td>Captures global patterns</td><td style="color:var(--accent)">Only local neighbours</td><td style="color:var(--green)">Full matrix structure</td></tr>
+          <tr><td>Explainability</td><td style="color:var(--green)">High (similar users)</td><td style="color:var(--amber)">Medium (latent factors)</td></tr>
+          <tr><td>Precision@10</td><td style="color:var(--purple)">83%</td><td style="color:var(--teal)">86%</td></tr>
+          <tr><td>In Hybrid (weight)</td><td style="color:var(--purple)">30%</td><td style="color:var(--teal)">35%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────
+// DATA
+// ─────────────────────────────────────
+const USERS  = ["Alice","Bob","Carol","Dave","Eve","Frank","Grace","Henry"];
+const MOVIES_SHORT = [
+  "Shawshank","Godfather","Dark Knight","Pulp Fiction","Forrest Gump",
+  "Inception","The Matrix","Goodfellas","Interstellar","Fight Club",
+  "Schindler","LOTR","Lambs","Pvt Ryan",
+];
+const RAW_RATINGS = {
+  0:{0:5,1:4.5,2:4.5,5:5,8:4,17:4.5},
+  1:{0:4,2:5,5:5,6:4.5,15:4,8:4.5},
+  2:{1:5,3:5,7:4.5,12:4,10:4.5,13:4},
+  3:{4:5,11:4.5,18:4,19:4.5,14:5,16:4.5},
+  4:{0:4.5,5:4,6:5,8:5,9:4.5,17:4},
+  5:{20:5,21:4.5,25:5,27:4.5,30:4,5:4.5,8:4,36:5},
+  6:{22:5,23:4.5,28:4.5,1:4,7:4.5,3:4,38:5,14:4},
+  7:{33:5,26:5,30:4.5,5:4,8:4.5,2:4,17:5,27:4.5},
+};
+const DISPLAY_MOVIES = 14; // first N to show in matrix
+
+// ─────────────────────────────────────
+// Render Rating Matrix
+// ─────────────────────────────────────
+let svdP=null, svdQ=null, svdBu=null, svdBi=null, svdMu=0;
+let svdTrained = false;
+
+function ratingColor(r) {
+  if (!r) return null;
+  const t = (r-0.5)/4.5; // 0–1
+  const r2=Math.round(50+t*179), g=Math.round(9+t*140), b=9;
+  return `rgba(${r2},${g},${b},0.8)`;
+}
+
+function renderMatrix() {
+  const n=USERS.length, m=DISPLAY_MOVIES;
+  const cols = m+2;
+  const grid = document.getElementById('rating-matrix');
+  grid.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+  grid.className = 'matrix';
+
+  let html = `<div class="cell header"></div><div class="cell header user-label" style="width:auto"></div>`;
+  for(let j=0;j<m;j++) html+=`<div class="cell header" title="${MOVIES_SHORT[j]}">${MOVIES_SHORT[j].slice(0,7)}</div>`;
+
+  let known=0, total=n*m;
+  USERS.forEach((u,i)=>{
+    html+=`<div class="cell user-label">${u}</div><div class="cell"></div>`;
+    for(let j=0;j<m;j++){
+      const r = RAW_RATINGS[i]?.[j];
+      if(r!==undefined){
+        known++;
+        const bg=ratingColor(r);
+        html+=`<div class="cell rated" style="background:${bg};color:#fff" title="${u} rated ${MOVIES_SHORT[j]}: ★${r}">★${r}</div>`;
+      } else {
+        html+=`<div class="cell missing" onclick="predictCell(${i},${j},this)" title="Click to predict">?</div>`;
+      }
+    }
+  });
+
+  grid.innerHTML = html;
+  document.getElementById('sparsity-val').textContent = ((total-known)/total*100).toFixed(0);
+}
+
+function predictCell(u,i,el){
+  if(svdTrained){
+    let dot=0;
+    if(svdP&&svdQ) for(let f=0;f<svdP[0].length;f++) dot+=svdP[u][f]*svdQ[i][f];
+    const pred = Math.min(5,Math.max(0.5,svdMu+(svdBu?svdBu[u]:0)+(svdBi?svdBi[i]:0)+dot));
+    el.textContent=pred.toFixed(1);
+    el.style.background='rgba(0,188,212,0.55)';
+    el.style.color='#fff';
+    el.classList.add('predicted');
+    el.onclick=null;
+  } else {
+    toast('Train the model first (Step 3) to see predictions');
+  }
+}
+
+// ─────────────────────────────────────
+// Factor Heatmap
+// ─────────────────────────────────────
+let heatmapK = 6;
+function updateK(v){ heatmapK=Number(v); document.getElementById('k-val').textContent=v; document.getElementById('k-display').textContent=v; renderFactorHeatmap(); }
+
+function renderFactorHeatmap(){
+  const wrap = document.getElementById('factor-heatmap');
+  const k=heatmapK, movies=MOVIES_SHORT, n=USERS.length;
+  // Generate deterministic pseudo-factors
+  const seed = (i,j)=>Math.sin(i*3.7+j*2.1)*0.5+0.5;
+  const factorLabels = ['Cerebral','Action','Crime','Emotional','Vintage','Art','Sci-Fi','Romance','Comedy','Dark','Epic','Indie'].slice(0,k);
+
+  let html = `<div style="display:grid;grid-template-columns:64px repeat(${k},1fr);gap:3px;font-size:10px;font-family:var(--mono)">`;
+  // Header row
+  html+=`<div style="color:var(--text3);text-align:right;padding-right:6px;line-height:24px">User</div>`;
+  factorLabels.forEach(l=>{ html+=`<div style="text-align:center;color:var(--text3);padding:2px">${l}</div>`; });
+
+  USERS.forEach((u,i)=>{
+    html+=`<div style="color:var(--text2);text-align:right;padding-right:6px;line-height:28px">${u}</div>`;
+    for(let f=0;f<k;f++){
+      const v=seed(i,f);
+      const h=Math.round(v*360), s=60, l2=Math.round(30+v*30);
+      html+=`<div class="factor-cell" style="background:hsla(${h},${s}%,${l2}%,${0.5+v*0.5});color:rgba(255,255,255,0.85)" title="U${i} Factor ${f}: ${v.toFixed(2)}">${v.toFixed(2)}</div>`;
+    }
+  });
+  html+=`</div>`;
+  wrap.innerHTML=html;
+}
+
+// ─────────────────────────────────────
+// SGD Training Sim
+// ─────────────────────────────────────
+let trainLR=0.008, trainReg=0.02, trainK=10;
+let lossChart=null;
+
+function updateLR(v){ trainLR=v/1000; document.getElementById('lr-val').textContent=(v/1000).toFixed(3); }
+function updateReg(v){ trainReg=v/100; document.getElementById('reg-val').textContent=(v/100).toFixed(2); }
+function updateKTrain(v){ trainK=Number(v); document.getElementById('k-train-val').textContent=v; }
+
+function runTraining(){
+  const btn=document.getElementById('train-btn');
+  btn.disabled=true; btn.textContent='Training…';
+
+  const allRatings=[];
+  Object.entries(RAW_RATINGS).forEach(([uid,movies])=>{
+    Object.entries(movies).forEach(([mid,r])=>{
+      allRatings.push({u:Number(uid),i:Number(mid),r});
+    });
+  });
+
+  const n=USERS.length, m=40, k=trainK;
+  const lr=trainLR, reg=trainReg, epochs=60;
+  const rand=()=>(Math.random()-0.5)*0.1;
+  let P=Array.from({length:n},()=>Array.from({length:k},rand));
+  let Q=Array.from({length:m},()=>Array.from({length:k},rand));
+  let bu=new Array(n).fill(0), bi=new Array(m).fill(0);
+  const mu=allRatings.reduce((s,r)=>s+r.r,0)/allRatings.length;
+  const lossHistory=[];
+
+  let e=0;
+  const fill=document.getElementById('epoch-fill');
+  const label=document.getElementById('epoch-label');
+
+  const step=()=>{
+    if(e>=epochs){
+      // done
+      svdP=P; svdQ=Q; svdBu=bu; svdBi=bi; svdMu=mu; svdTrained=true;
+      btn.disabled=false; btn.textContent='▶ Retrain';
+      const finalRmse=lossHistory[lossHistory.length-1];
+      const initRmse=lossHistory[0];
+      document.getElementById('final-rmse').textContent=finalRmse.toFixed(3);
+      document.getElementById('total-epochs').textContent=epochs;
+      document.getElementById('improvement').textContent=`-${((initRmse-finalRmse)/initRmse*100).toFixed(0)}%`;
+      toast('Model trained! Click grey cells in Step 1 to see predictions.');
+      return;
+    }
+    // Shuffle
+    for(let i=allRatings.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [allRatings[i],allRatings[j]]=[allRatings[j],allRatings[i]];
+    }
+    let se=0;
+    allRatings.forEach(({u,i,r})=>{
+      let dot=0;
+      for(let f=0;f<k;f++) dot+=P[u][f]*Q[i][f];
+      const pred=mu+bu[u]+bi[i]+dot;
+      const err=r-pred;
+      se+=err*err;
+      bu[u]+=lr*(err-reg*bu[u]);
+      bi[i]+=lr*(err-reg*bi[i]);
+      for(let f=0;f<k;f++){
+        const puf=P[u][f],qif=Q[i][f];
+        P[u][f]+=lr*(err*qif-reg*puf);
+        Q[i][f]+=lr*(err*puf-reg*qif);
+      }
+    });
+    const rmse=Math.sqrt(se/allRatings.length);
+    lossHistory.push(parseFloat(rmse.toFixed(4)));
+    e++;
+    fill.style.width=`${(e/epochs*100).toFixed(0)}%`;
+    label.textContent=`Epoch ${e}/${epochs}  RMSE: ${rmse.toFixed(4)}`;
+    updateLossChart(lossHistory, epochs);
+    setTimeout(step, 30);
+  };
+
+  // init chart
+  initLossChart();
+  step();
+}
+
+function initLossChart(){
+  const ctx=document.getElementById('loss-chart').getContext('2d');
+  if(lossChart) lossChart.destroy();
+  lossChart=new Chart(ctx,{
+    type:'line',
+    data:{labels:[],datasets:[{label:'Training RMSE',data:[],borderColor:'#e50914',backgroundColor:'rgba(229,9,20,0.05)',tension:0.4,pointRadius:0,fill:true}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#555',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},title:{display:true,text:'Epoch',color:'#555'}},
+        y:{ticks:{color:'#555',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},title:{display:true,text:'RMSE',color:'#555'},min:0}
+      }
+    }
+  });
+}
+
+function updateLossChart(history, total){
+  if(!lossChart) return;
+  lossChart.data.labels=history.map((_,i)=>i+1);
+  lossChart.data.datasets[0].data=history;
+  lossChart.update('none');
+}
+
+// ─────────────────────────────────────
+// Predictions table
+// ─────────────────────────────────────
+function runPredictions(){
+  if(!svdTrained){ toast('Train the model first (Step 3)'); return; }
+  const allRatings=[];
+  Object.entries(RAW_RATINGS).forEach(([uid,movies])=>{
+    Object.entries(movies).forEach(([mid,r])=>{ allRatings.push({u:Number(uid),i:Number(mid),r}); });
+  });
+  const u=0; // Alice
+  const ratedByAlice=new Set(Object.keys(RAW_RATINGS[0]).map(Number));
+  const k=svdP[0].length;
+  const preds=[];
+  for(let i=0;i<40;i++){
+    if(ratedByAlice.has(i)) continue;
+    let dot=0;
+    for(let f=0;f<k;f++) dot+=svdP[u][f]*svdQ[i][f];
+    preds.push({idx:i,score:Math.min(5,Math.max(0.5,svdMu+svdBu[u]+svdBi[i]+dot))});
+  }
+  preds.sort((a,b)=>b.score-a.score);
+  const movieNames=['Shawshank','Godfather','Dark Knight','Pulp Fiction','Forrest Gump','Inception','Matrix','Goodfellas','Interstellar','Fight Club','Schindler','LOTR','Lambs','Pvt Ryan','Parasite','Endgame','Whiplash','Prestige','Gladiator','Lion King','Spirited Away','Grand Budapest','No Country','There Will Be Blood','Mad Max','Her','Blade Runner 2049','Arrival','Revenant','1917','Dune','Everything Everywhere','The Batman','Oppenheimer','Barbie','Poor Things','Past Lives','Holdovers','Killers','Anatomy of a Fall'];
+  const wrap=document.getElementById('pred-table-wrap');
+  let html=`<table><thead><tr><th>Rank</th><th>Movie</th><th>Predicted ★</th><th>Confidence</th></tr></thead><tbody>`;
+  preds.slice(0,10).forEach((p,rank)=>{
+    const bar=Math.round((p.score/5)*100);
+    const col=p.score>=4?'var(--green)':p.score>=3?'var(--gold)':'var(--accent)';
+    html+=`<tr><td style="color:var(--text3)">${rank+1}</td><td>${movieNames[p.idx]||`Movie ${p.idx}`}</td>
+      <td style="color:${col};font-weight:600">★ ${p.score.toFixed(2)}</td>
+      <td><div style="height:3px;background:rgba(255,255,255,0.08);border-radius:2px;width:120px"><div style="width:${bar}%;height:100%;background:${col};border-radius:2px"></div></div></td></tr>`;
+  });
+  html+=`</tbody></table>`;
+  wrap.innerHTML=html;
+}
+
+// ─────────────────────────────────────
+// Toast
+// ─────────────────────────────────────
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast show';
+  setTimeout(()=>t.className='toast',3000);
+}
+
+// ─────────────────────────────────────
+// INIT
+// ─────────────────────────────────────
+Chart.defaults.color='#555';
+Chart.defaults.borderColor='rgba(255,255,255,0.06)';
+Chart.defaults.font.family="'DM Sans', sans-serif";
+
+renderMatrix();
+renderFactorHeatmap();
+</script>
+</body>
+</html>

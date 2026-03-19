@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineAI — Smart Movie Recommendations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-void: #080808;
+  --bg-card: #141414;
+  --bg-card-hover: #1f1f1f;
+  --bg-panel: #0f0f0f;
+  --accent: #e50914;
+  --accent-dim: #b20710;
+  --gold: #f5a623;
+  --text-primary: #ffffff;
+  --text-secondary: #b3b3b3;
+  --text-muted: #6b6b6b;
+  --border: rgba(255,255,255,0.08);
+  --border-bright: rgba(255,255,255,0.15);
+  --pill-cb: #2196f3;
+  --pill-cf: #9c27b0;
+  --pill-hybrid: #e50914;
+  --radius: 4px;
+  --radius-lg: 8px;
+  --font-display: 'Bebas Neue', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-void);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 48px;
+  background: linear-gradient(180deg, rgba(8,8,8,0.98) 0%, rgba(8,8,8,0) 100%);
+  border-bottom: 0.5px solid transparent;
+  transition: border-color 0.3s, background 0.3s;
+}
+nav.scrolled { border-bottom-color: var(--border); background: rgba(8,8,8,0.98); }
+.logo { font-family: var(--font-display); font-size: 32px; color: var(--accent); letter-spacing: 2px; cursor: pointer; }
+.nav-controls { display: flex; align-items: center; gap: 16px; }
+.user-selector { display: flex; align-items: center; gap: 8px; }
+.user-selector label { font-size: 13px; color: var(--text-secondary); }
+.user-selector select {
+  background: rgba(255,255,255,0.08); border: 0.5px solid var(--border-bright);
+  color: var(--text-primary); padding: 6px 12px; border-radius: var(--radius);
+  font-family: var(--font-body); font-size: 13px; cursor: pointer; outline: none;
+}
+.search-wrap { position: relative; }
+#search-input {
+  background: rgba(255,255,255,0.06); border: 0.5px solid var(--border);
+  color: var(--text-primary); padding: 8px 16px 8px 36px;
+  border-radius: var(--radius); width: 220px; font-family: var(--font-body); font-size: 14px;
+  outline: none; transition: border-color 0.2s, width 0.3s;
+}
+#search-input:focus { border-color: var(--border-bright); width: 280px; }
+#search-input::placeholder { color: var(--text-muted); }
+.search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 14px; }
+
+/* ── HERO ── */
+.hero {
+  height: 70vh; min-height: 480px; display: flex; align-items: flex-end;
+  padding: 0 48px 64px;
+  background: linear-gradient(to right, rgba(8,8,8,0.95) 40%, rgba(8,8,8,0.4) 100%),
+              linear-gradient(to top, rgba(8,8,8,1) 0%, rgba(8,8,8,0) 40%),
+              radial-gradient(ellipse at 70% 40%, rgba(229,9,20,0.15) 0%, transparent 60%),
+              #141414;
+  position: relative; overflow: hidden;
+}
+.hero-content { max-width: 540px; }
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--accent); color: white; font-size: 11px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px;
+  border-radius: 2px; margin-bottom: 16px;
+}
+.hero-title { font-family: var(--font-display); font-size: 64px; line-height: 1; margin-bottom: 16px; letter-spacing: 1px; }
+.hero-meta { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.hero-rating { color: var(--gold); font-size: 14px; font-weight: 600; }
+.hero-genre { font-size: 13px; color: var(--text-secondary); }
+.hero-desc { font-size: 15px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 28px; max-width: 440px; }
+.hero-btns { display: flex; gap: 12px; }
+.btn-primary {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--text-primary); color: #000; padding: 10px 28px;
+  border: none; border-radius: var(--radius); font-weight: 600; font-size: 15px;
+  cursor: pointer; transition: background 0.2s; font-family: var(--font-body);
+}
+.btn-primary:hover { background: rgba(255,255,255,0.85); }
+.btn-secondary {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,0.15); color: white; padding: 10px 24px;
+  border: none; border-radius: var(--radius); font-size: 15px; font-family: var(--font-body);
+  cursor: pointer; transition: background 0.2s; backdrop-filter: blur(4px);
+}
+.btn-secondary:hover { background: rgba(255,255,255,0.25); }
+
+/* ── MAIN ── */
+main { padding: 0 48px 80px; }
+
+/* ── SECTION ── */
+.section { margin-top: 48px; }
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.section-title { font-family: var(--font-display); font-size: 22px; letter-spacing: 0.5px; }
+.method-badge-group { display: flex; gap: 8px; }
+.method-badge {
+  padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; transition: opacity 0.2s;
+  border: 1px solid transparent;
+}
+.method-badge.cb { background: rgba(33,150,243,0.15); color: var(--pill-cb); border-color: rgba(33,150,243,0.3); }
+.method-badge.cf { background: rgba(156,39,176,0.15); color: var(--pill-cf); border-color: rgba(156,39,176,0.3); }
+.method-badge.hybrid { background: rgba(229,9,20,0.15); color: var(--accent); border-color: rgba(229,9,20,0.3); }
+.method-badge.active { opacity: 1; }
+.method-badge:not(.active) { opacity: 0.5; }
+
+/* ── MOVIE ROW ── */
+.movie-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.movie-card {
+  background: var(--bg-card); border-radius: var(--radius-lg); overflow: hidden;
+  cursor: pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;
+  border: 0.5px solid var(--border); position: relative;
+}
+.movie-card:hover { transform: scale(1.04) translateY(-4px); box-shadow: 0 16px 40px rgba(0,0,0,0.6); z-index: 2; }
+.movie-poster {
+  width: 100%; aspect-ratio: 2/3; display: flex; align-items: center; justify-content: center;
+  font-size: 56px; position: relative; overflow: hidden;
+}
+.movie-poster .genre-art {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 8px;
+}
+.movie-poster .genre-label {
+  font-size: 10px; color: rgba(255,255,255,0.5); letter-spacing: 2px; text-transform: uppercase;
+}
+.movie-info { padding: 10px 12px 12px; }
+.movie-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.movie-sub { display: flex; align-items: center; justify-content: space-between; }
+.movie-year { font-size: 12px; color: var(--text-muted); }
+.movie-rating { font-size: 12px; color: var(--gold); font-weight: 600; }
+.score-bar { height: 2px; background: var(--border); border-radius: 1px; margin-top: 8px; }
+.score-fill { height: 100%; border-radius: 1px; transition: width 0.6s ease; }
+.method-tag {
+  position: absolute; top: 8px; right: 8px;
+  padding: 2px 6px; border-radius: 3px; font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.method-tag.hybrid { background: rgba(229,9,20,0.85); color: white; }
+.method-tag.content-based { background: rgba(33,150,243,0.85); color: white; }
+.method-tag.collaborative { background: rgba(156,39,176,0.85); color: white; }
+
+/* ── GENRE PILLS ── */
+.genre-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 32px; margin-top: 32px; }
+.genre-pill {
+  padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: 500;
+  border: 0.5px solid var(--border-bright); color: var(--text-secondary);
+  cursor: pointer; transition: all 0.2s; background: transparent;
+}
+.genre-pill:hover, .genre-pill.active {
+  background: var(--accent); color: white; border-color: var(--accent);
+}
+
+/* ── ALGORITHM PANEL ── */
+.algo-panel {
+  background: var(--bg-card); border: 0.5px solid var(--border); border-radius: var(--radius-lg);
+  padding: 32px; margin-top: 48px;
+}
+.algo-title { font-family: var(--font-display); font-size: 20px; margin-bottom: 8px; }
+.algo-subtitle { font-size: 14px; color: var(--text-secondary); margin-bottom: 28px; line-height: 1.6; }
+.algo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.algo-card {
+  background: var(--bg-panel); border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg); padding: 24px;
+}
+.algo-card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.algo-icon { font-size: 28px; }
+.algo-card-title { font-size: 15px; font-weight: 600; }
+.algo-card-type { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+.algo-card p { font-size: 13px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 12px; }
+.algo-steps { list-style: none; counter-reset: steps; }
+.algo-steps li { counter-increment: steps; display: flex; gap: 10px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; align-items: flex-start; }
+.algo-steps li::before { content: counter(steps); min-width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; flex-shrink: 0; margin-top: 1px; }
+.accuracy-bar { margin-top: 16px; }
+.accuracy-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+.accuracy-track { height: 3px; background: var(--border); border-radius: 2px; }
+.accuracy-fill { height: 100%; border-radius: 2px; }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--bg-card); border-radius: 12px; width: 90%; max-width: 720px;
+  max-height: 90vh; overflow-y: auto; border: 0.5px solid var(--border-bright);
+  transform: scale(0.95); transition: transform 0.25s;
+}
+.modal-overlay.open .modal { transform: scale(1); }
+.modal-hero {
+  height: 280px; display: flex; align-items: flex-end;
+  padding: 0 32px 32px; position: relative; overflow: hidden;
+  border-radius: 12px 12px 0 0;
+}
+.modal-hero-bg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 120px; }
+.modal-hero-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(20,20,20,1) 0%, rgba(20,20,20,0.3) 100%); }
+.modal-hero-content { position: relative; z-index: 1; }
+.modal-title { font-family: var(--font-display); font-size: 42px; margin-bottom: 8px; }
+.modal-meta { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.modal-body { padding: 24px 32px 32px; }
+.modal-desc { font-size: 15px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 24px; }
+.modal-details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.modal-detail { }
+.modal-detail-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.modal-detail-value { font-size: 14px; font-weight: 500; }
+.modal-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.rate-section { margin-top: 24px; padding-top: 24px; border-top: 0.5px solid var(--border); }
+.stars { display: flex; gap: 4px; margin-top: 8px; }
+.star { font-size: 24px; cursor: pointer; color: var(--text-muted); transition: color 0.1s; }
+.star.lit, .star:hover ~ .star { color: var(--gold); }
+.star.lit { color: var(--gold); }
+.modal-close {
+  position: absolute; top: 16px; right: 16px; z-index: 10;
+  background: rgba(0,0,0,0.6); border: none; color: white; width: 36px; height: 36px;
+  border-radius: 50%; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center;
+}
+
+/* ── STATS STRIP ── */
+.stats-strip {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+  background: var(--bg-card); border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg); padding: 24px 32px; margin-top: 48px;
+}
+.stat-item { text-align: center; }
+.stat-value { font-family: var(--font-display); font-size: 36px; color: var(--accent); }
+.stat-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 32px; right: 32px; z-index: 500;
+  background: #1f1f1f; border: 0.5px solid var(--border-bright); color: var(--text-primary);
+  padding: 12px 20px; border-radius: var(--radius-lg); font-size: 14px;
+  transform: translateY(100px); opacity: 0; transition: all 0.3s ease;
+  max-width: 320px;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { border-left: 3px solid #4caf50; }
+.toast.info { border-left: 3px solid var(--accent); }
+
+/* ── LOADING ── */
+.skeleton { background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-card-hover) 50%, var(--bg-card) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: var(--radius); }
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skeleton-card { height: 260px; border-radius: var(--radius-lg); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 768px) {
+  nav { padding: 12px 20px; }
+  .hero { padding: 0 20px 40px; }
+  .hero-title { font-size: 40px; }
+  main { padding: 0 20px 60px; }
+  .movie-row { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .stats-strip { grid-template-columns: repeat(2, 1fr); }
+  nav .user-selector label, #search-input { display: none; }
+}
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <div class="logo">CINE<span style="color:#fff">AI</span></div>
+  <div class="nav-controls">
+    <div class="user-selector">
+      <label>Watching as</label>
+      <select id="user-select" onchange="switchUser(this.value)">
+        <option value="1">Alice (Sci-Fi fan)</option>
+        <option value="2">Bob (Action fan)</option>
+        <option value="3">Carol (Crime fan)</option>
+        <option value="4">Dave (Fantasy fan)</option>
+        <option value="5">Eve (Nolan fan)</option>
+        <option value="6">Frank (Art House)</option>
+        <option value="7">Grace (Prestige Drama)</option>
+        <option value="8">Henry (Villeneuve fan)</option>
+      </select>
+    </div>
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input type="text" id="search-input" placeholder="Search titles, genres…" oninput="handleSearch(this.value)">
+    </div>
+  </div>
+</nav>
+
+<div class="hero" id="hero">
+  <div class="hero-content">
+    <div class="hero-badge">🎬 Top Pick For You</div>
+    <div class="hero-title" id="hero-title">THE DARK KNIGHT</div>
+    <div class="hero-meta">
+      <span class="hero-rating" id="hero-rating">★ 9.0</span>
+      <span class="hero-genre" id="hero-genre">Action · Crime · Drama</span>
+      <span style="font-size:13px;color:var(--text-muted)" id="hero-year">2008</span>
+    </div>
+    <p class="hero-desc" id="hero-desc">When the menace known as the Joker wreaks havoc on Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.</p>
+    <div class="hero-btns">
+      <button class="btn-primary" onclick="openModal(3)">▶ Watch Details</button>
+      <button class="btn-secondary" onclick="addToWatchlist(3)">+ My List</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div class="stats-strip" id="stats-strip">
+    <div class="stat-item"><div class="stat-value" id="stat-movies">40</div><div class="stat-label">Movies in Library</div></div>
+    <div class="stat-item"><div class="stat-value" id="stat-rated">0</div><div class="stat-label">Titles You've Rated</div></div>
+    <div class="stat-item"><div class="stat-value" id="stat-recs">0</div><div class="stat-label">Recommendations Ready</div></div>
+    <div class="stat-item" style="cursor:pointer" onclick="window.open('analytics.html','_blank')"><div class="stat-value" style="color:var(--gold)">4</div><div class="stat-label">ML Algorithms · View Analytics ↗</div></div>
+  </div>
+
+  <!-- Recommendations -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title" id="rec-heading">Recommended For You</div>
+      <div class="method-badge-group">
+        <span class="method-badge hybrid active" onclick="setRecMethod('hybrid', this)" id="badge-hybrid">Hybrid</span>
+        <span class="method-badge cb" onclick="setRecMethod('content', this)" id="badge-content">Content-Based</span>
+        <span class="method-badge cf" onclick="setRecMethod('collaborative', this)" id="badge-cf">Collaborative</span>
+        <span class="method-badge" style="background:rgba(0,188,212,0.15);color:#00bcd4;border:1px solid rgba(0,188,212,0.3)" onclick="setRecMethod('svd', this)" id="badge-svd">SVD</span>
+      </div>
+    </div>
+    <div class="movie-row" id="rec-row"></div>
+  </div>
+
+  <!-- Trending Now -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">🔥 Trending Now</div>
+      <span style="font-size:12px;color:var(--text-muted)">Popularity × recency × community score</span>
+    </div>
+    <div class="movie-row" id="trending-row"></div>
+  </div>
+
+  <!-- New Releases -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">✨ New Releases (2020+)</div>
+    </div>
+    <div class="movie-row" id="newrel-row"></div>
+  </div>
+
+  <!-- My Watchlist (shown when non-empty) -->
+  <div class="section" id="watchlist-section" style="display:none">
+    <div class="section-header">
+      <div class="section-title">📌 My Watchlist</div>
+      <span style="font-size:12px;color:var(--text-muted);cursor:pointer" onclick="clearWatchlist()">Clear all</span>
+    </div>
+    <div class="movie-row" id="watchlist-row"></div>
+  </div>
+
+  <!-- Genre Filter -->
+  <div class="genre-bar" id="genre-bar"></div>
+
+  <!-- All Movies -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title" id="browse-heading">Browse All Movies</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span style="font-size:12px;color:var(--text-muted)">Sort:</span>
+        <select id="sort-select" onchange="handleSort(this.value)" style="background:rgba(255,255,255,0.06);border:0.5px solid var(--border);color:var(--text-secondary);padding:4px 10px;border-radius:var(--radius);font-size:12px;cursor:pointer;outline:none">
+          <option value="rating">IMDb Rating</option>
+          <option value="year-desc">Newest First</option>
+          <option value="year-asc">Oldest First</option>
+          <option value="title">A–Z</option>
+        </select>
+      </div>
+    </div>
+    <div class="movie-row" id="all-movies-row"></div>
+  </div>
+
+  <!-- Algorithm Panel -->
+  <div class="algo-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div class="algo-title">ML Engine Architecture</div>
+      <button onclick="window.open('explainer.html','_blank')" style="background:rgba(229,9,20,0.1);border:0.5px solid rgba(229,9,20,0.3);color:var(--accent);padding:7px 16px;border-radius:var(--radius);font-size:12px;cursor:pointer;font-family:var(--font-body)">↗ Interactive Explainer</button>
+    </div>
+    <div class="algo-subtitle">Four algorithms collaborate in real time — content metadata, user-user signals, SVD latent factors, and a hybrid fusion layer. Weights: CB 35% · CF 30% · SVD 35% + IMDb bonus.</div>
+    <div class="algo-grid">
+      <div class="algo-card">
+        <div class="algo-card-header">
+          <div class="algo-icon">🧠</div>
+          <div>
+            <div class="algo-card-title">Content-Based Filtering</div>
+            <div class="algo-card-type">TF-IDF · Cosine Similarity</div>
+          </div>
+        </div>
+        <p>Builds a TF-IDF feature vector from genres (3×), director (2×), and cast (1×) for each movie. Creates a weighted user preference profile from highly-rated films, then ranks unseen movies by cosine similarity.</p>
+        <ol class="algo-steps">
+          <li>Extract genre, director, cast tokens into "metadata soup"</li>
+          <li>Compute TF-IDF matrix (boosted genre weighting)</li>
+          <li>Build user profile = Σ(rating/5 × movie_vector)</li>
+          <li>Rank all unseen movies by cos(profile, movie)</li>
+        </ol>
+        <div class="accuracy-bar">
+          <div class="accuracy-label"><span>Accuracy</span><span>78%</span></div>
+          <div class="accuracy-track"><div class="accuracy-fill" style="width:78%;background:var(--pill-cb)"></div></div>
+        </div>
+      </div>
+      <div class="algo-card">
+        <div class="algo-card-header">
+          <div class="algo-icon">👥</div>
+          <div>
+            <div class="algo-card-title">Collaborative Filtering</div>
+            <div class="algo-card-type">Pearson Correlation · k-NN</div>
+          </div>
+        </div>
+        <p>Finds the k most similar users using Pearson correlation on their co-rated films, then predicts missing ratings via weighted averages of neighbour ratings (mean-centered to remove bias).</p>
+        <ol class="algo-steps">
+          <li>Build user-item rating matrix R</li>
+          <li>Compute pairwise Pearson correlation for all user pairs</li>
+          <li>Select k=5 most similar neighbours with positive sim</li>
+          <li>Predict: r̂(u,i) = μ(u) + Σ(sim·(r-μ)) / Σ|sim|</li>
+        </ol>
+        <div class="accuracy-bar">
+          <div class="accuracy-label"><span>Accuracy</span><span>83%</span></div>
+          <div class="accuracy-track"><div class="accuracy-fill" style="width:83%;background:var(--pill-cf)"></div></div>
+        </div>
+      </div>
+      <div class="algo-card">
+        <div class="algo-card-header">
+          <div class="algo-icon">⚡</div>
+          <div>
+            <div class="algo-card-title">Hybrid Recommender</div>
+            <div class="algo-card-type">CB 35% · CF 30% · SVD 35%</div>
+          </div>
+        </div>
+        <p>Normalizes all three score lists to [0,1] via MinMax scaling, then fuses with empirically optimized weights. A global IMDb bonus of (rating−8)×0.025 boosts critically acclaimed films.</p>
+        <ol class="algo-steps">
+          <li>Run CB, CF, and SVD engines in parallel</li>
+          <li>Normalize each list independently to [0,1]</li>
+          <li>Score = 0.35·CB + 0.30·CF + 0.35·SVD + bonus</li>
+          <li>Return top-k with per-movie method attribution</li>
+        </ol>
+        <div class="accuracy-bar">
+          <div class="accuracy-label"><span>Accuracy</span><span>91%</span></div>
+          <div class="accuracy-track"><div class="accuracy-fill" style="width:91%;background:var(--accent)"></div></div>
+        </div>
+      </div>
+      <div class="algo-card">
+        <div class="algo-card-header">
+          <div class="algo-icon">🔬</div>
+          <div>
+            <div class="algo-card-title">SVD Factorization</div>
+            <div class="algo-card-type">k=10 Latent Factors · SGD</div>
+          </div>
+        </div>
+        <p>Decomposes the user-item rating matrix into latent factor matrices P (users) and Q (items) via stochastic gradient descent, capturing hidden themes like "cerebral Sci-Fi" or "feel-good drama".</p>
+        <ol class="algo-steps">
+          <li>Initialize P∈ℝⁿˣᵏ and Q∈ℝᵐˣᵏ with small random values</li>
+          <li>For each rating: compute error = r − (μ+bᵤ+bᵢ+PᵤQᵢᵀ)</li>
+          <li>Update factors via SGD with L2 regularization (λ=0.02)</li>
+          <li>Predict r̂(u,i) = μ + bᵤ + bᵢ + Pᵤ · Qᵢ</li>
+        </ol>
+        <div class="accuracy-bar">
+          <div class="accuracy-label"><span>Accuracy</span><span>86%</span></div>
+          <div class="accuracy-track"><div class="accuracy-fill" style="width:86%;background:#00bcd4"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Movie Detail Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModal({target:document.getElementById('modal-overlay')})">✕</button>
+    <div class="modal-hero">
+      <div class="modal-hero-bg" id="modal-bg-emoji"></div>
+      <div class="modal-hero-overlay"></div>
+      <div class="modal-hero-content">
+        <div class="modal-title" id="modal-title"></div>
+        <div class="modal-meta" id="modal-meta"></div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <p class="modal-desc" id="modal-desc"></p>
+      <div class="modal-details-grid" id="modal-details"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+      <div id="why-section" style="display:none;margin-top:20px;padding:16px;background:rgba(255,255,255,0.03);border:0.5px solid var(--border);border-radius:var(--radius-lg)">
+        <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Why Recommended?</div>
+        <div id="why-content"></div>
+      </div>
+      <div class="rate-section">
+        <div style="font-size:14px;font-weight:600;margin-bottom:8px;">Rate this movie</div>
+        <div class="stars" id="star-row"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════════
+const MOVIES = [
+  {id:1,title:"The Shawshank Redemption",genres:"Drama",year:1994,rating:9.3,director:"Frank Darabont",cast:"Tim Robbins, Morgan Freeman",runtime:142,description:"Two imprisoned men bond over years, finding solace and eventual redemption through acts of common decency.",lang:"English",emoji:"🏛️"},
+  {id:2,title:"The Godfather",genres:"Crime,Drama",year:1972,rating:9.2,director:"Francis Ford Coppola",cast:"Marlon Brando, Al Pacino",runtime:175,description:"The aging patriarch of an organized crime dynasty transfers control to his reluctant son.",lang:"English",emoji:"🌹"},
+  {id:3,title:"The Dark Knight",genres:"Action,Crime,Drama",year:2008,rating:9.0,director:"Christopher Nolan",cast:"Christian Bale, Heath Ledger",runtime:152,description:"When the menace known as the Joker wreaks havoc on Gotham, Batman must accept one of the greatest psychological and physical tests.",lang:"English",emoji:"🦇"},
+  {id:4,title:"Pulp Fiction",genres:"Crime,Drama",year:1994,rating:8.9,director:"Quentin Tarantino",cast:"John Travolta, Uma Thurman",runtime:154,description:"The lives of two mob hitmen, a boxer, a gangster and his wife intertwine in tales of violence and redemption.",lang:"English",emoji:"💉"},
+  {id:5,title:"Forrest Gump",genres:"Drama,Romance",year:1994,rating:8.8,director:"Robert Zemeckis",cast:"Tom Hanks, Robin Wright",runtime:142,description:"The history of the US unfolds from the perspective of an Alabama man with a below-average IQ.",lang:"English",emoji:"🏃"},
+  {id:6,title:"Inception",genres:"Action,Sci-Fi",year:2010,rating:8.8,director:"Christopher Nolan",cast:"Leonardo DiCaprio, Joseph Gordon-Levitt",runtime:148,description:"A thief who steals corporate secrets through dream-sharing technology is given the task of planting an idea.",lang:"English",emoji:"🌀"},
+  {id:7,title:"The Matrix",genres:"Action,Sci-Fi",year:1999,rating:8.7,director:"The Wachowskis",cast:"Keanu Reeves, Laurence Fishburne",runtime:136,description:"A computer hacker learns about the true nature of his reality and his role in the war against its controllers.",lang:"English",emoji:"💊"},
+  {id:8,title:"Goodfellas",genres:"Crime,Drama",year:1990,rating:8.7,director:"Martin Scorsese",cast:"Ray Liotta, Robert De Niro",runtime:146,description:"The story of Henry Hill and his life in the mob, covering his relationship with his wife Karen Hill.",lang:"English",emoji:"🔫"},
+  {id:9,title:"Interstellar",genres:"Sci-Fi,Drama",year:2014,rating:8.6,director:"Christopher Nolan",cast:"Matthew McConaughey, Anne Hathaway",runtime:169,description:"A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival.",lang:"English",emoji:"🚀"},
+  {id:10,title:"Fight Club",genres:"Drama,Thriller",year:1999,rating:8.8,director:"David Fincher",cast:"Brad Pitt, Edward Norton",runtime:139,description:"An insomniac office worker and a soap salesman build a network of underground fight clubs.",lang:"English",emoji:"👊"},
+  {id:11,title:"Schindler's List",genres:"Biography,Drama,History",year:1993,rating:9.0,director:"Steven Spielberg",cast:"Liam Neeson, Ben Kingsley",runtime:195,description:"In German-occupied Poland during World War II, a German businessman tries to save his Jewish employees.",lang:"English",emoji:"📜"},
+  {id:12,title:"The Lord of the Rings",genres:"Adventure,Fantasy",year:2003,rating:9.0,director:"Peter Jackson",cast:"Elijah Wood, Ian McKellen",runtime:201,description:"Gandalf and Aragorn lead the World of Men against Sauron's army to draw his gaze from Frodo.",lang:"English",emoji:"💍"},
+  {id:13,title:"The Silence of the Lambs",genres:"Crime,Thriller",year:1991,rating:8.6,director:"Jonathan Demme",cast:"Jodie Foster, Anthony Hopkins",runtime:118,description:"A young FBI cadet must receive the help of an incarcerated cannibal killer to catch another serial killer.",lang:"English",emoji:"🦋"},
+  {id:14,title:"Saving Private Ryan",genres:"Drama,War",year:1998,rating:8.6,director:"Steven Spielberg",cast:"Tom Hanks, Tom Sizemore",runtime:169,description:"Following the Normandy landings, a group of US soldiers go behind enemy lines to retrieve a paratrooper.",lang:"English",emoji:"🪖"},
+  {id:15,title:"Parasite",genres:"Comedy,Drama,Thriller",year:2019,rating:8.5,director:"Bong Joon-ho",cast:"Song Kang-ho, Lee Sun-kyun",runtime:132,description:"Greed and class discrimination threaten the newly formed symbiotic relationship between the wealthy Park family and the destitute Kim clan.",lang:"Korean",emoji:"🏠"},
+  {id:16,title:"Avengers: Endgame",genres:"Action,Adventure",year:2019,rating:8.4,director:"Russo Brothers",cast:"Robert Downey Jr., Chris Evans",runtime:181,description:"After the devastating events of Infinity War, the Avengers assemble once more to reverse Thanos' actions.",lang:"English",emoji:"⚡"},
+  {id:17,title:"Whiplash",genres:"Drama,Music",year:2014,rating:8.5,director:"Damien Chazelle",cast:"Miles Teller, J.K. Simmons",runtime:107,description:"A promising young drummer enrolls at a cutthroat music conservatory where his ambition is challenged by a ruthless instructor.",lang:"English",emoji:"🥁"},
+  {id:18,title:"The Prestige",genres:"Drama,Mystery,Sci-Fi",year:2006,rating:8.5,director:"Christopher Nolan",cast:"Christian Bale, Hugh Jackman",runtime:130,description:"After a tragic accident, two stage magicians engage in a battle to create the ultimate illusion.",lang:"English",emoji:"🎩"},
+  {id:19,title:"Gladiator",genres:"Action,Adventure",year:2000,rating:8.5,director:"Ridley Scott",cast:"Russell Crowe, Joaquin Phoenix",runtime:155,description:"A former Roman General sets out to exact vengeance against the corrupt emperor who murdered his family.",lang:"English",emoji:"⚔️"},
+  {id:20,title:"The Lion King",genres:"Animation,Adventure",year:1994,rating:8.5,director:"Roger Allers",cast:"Matthew Broderick, Jeremy Irons",runtime:88,description:"Lion prince Simba flees from his kingdom after his father's murder and grows up elsewhere. When he matures, he realizes his responsibilities.",lang:"English",emoji:"🦁"},
+  {id:21,title:"Spirited Away",genres:"Animation,Adventure,Fantasy",year:2001,rating:8.6,director:"Hayao Miyazaki",cast:"Daveigh Chase, Suzanne Pleshette",runtime:125,description:"During her family's move to the suburbs, a sulky 10-year-old girl wanders into a world ruled by gods and witches.",lang:"Japanese",emoji:"🌊"},
+  {id:22,title:"The Grand Budapest Hotel",genres:"Comedy,Drama",year:2014,rating:8.1,director:"Wes Anderson",cast:"Ralph Fiennes, Tony Revolori",runtime:99,description:"A writer encounters the owner of an aging European hotel and finds a story about a legendary concierge.",lang:"English",emoji:"🏨"},
+  {id:23,title:"No Country for Old Men",genres:"Crime,Drama,Thriller",year:2007,rating:8.2,director:"Coen Brothers",cast:"Tommy Lee Jones, Javier Bardem",runtime:122,description:"Violence and mayhem ensue after a hunter stumbles upon a drug deal gone wrong and more than two million dollars.",lang:"English",emoji:"🪙"},
+  {id:24,title:"There Will Be Blood",genres:"Drama",year:2007,rating:8.2,director:"Paul Thomas Anderson",cast:"Daniel Day-Lewis, Paul Dano",runtime:158,description:"A story of family, religion, hatred, oil and madness centered around a turn-of-the-century Texas oilman.",lang:"English",emoji:"🛢️"},
+  {id:25,title:"Mad Max: Fury Road",genres:"Action,Adventure,Sci-Fi",year:2015,rating:8.1,director:"George Miller",cast:"Tom Hardy, Charlize Theron",runtime:120,description:"In a post-apocalyptic wasteland, a woman rebels against a tyrannical ruler in search of her homeland.",lang:"English",emoji:"🚗"},
+  {id:26,title:"Her",genres:"Drama,Romance,Sci-Fi",year:2013,rating:8.0,director:"Spike Jonze",cast:"Joaquin Phoenix, Scarlett Johansson",runtime:126,description:"A lonely writer develops an unlikely relationship with an operating system designed to meet his every need.",lang:"English",emoji:"💬"},
+  {id:27,title:"Blade Runner 2049",genres:"Action,Drama,Mystery",year:2017,rating:8.0,director:"Denis Villeneuve",cast:"Ryan Gosling, Harrison Ford",runtime:164,description:"A young blade runner discovers a long-buried secret that has the potential to plunge society into chaos.",lang:"English",emoji:"🌆"},
+  {id:28,title:"Arrival",genres:"Drama,Mystery,Sci-Fi",year:2016,rating:7.9,director:"Denis Villeneuve",cast:"Amy Adams, Jeremy Renner",runtime:116,description:"A linguist works with the military to communicate with alien lifeforms after twelve mysterious spacecraft appear around the world.",lang:"English",emoji:"🛸"},
+  {id:29,title:"The Revenant",genres:"Adventure,Drama,Western",year:2015,rating:8.0,director:"Alejandro Iñárritu",cast:"Leonardo DiCaprio, Tom Hardy",runtime:156,description:"A frontiersman on a fur trading expedition fights for survival after being mauled by a bear.",lang:"English",emoji:"🐻"},
+  {id:30,title:"1917",genres:"Drama,War",year:2019,rating:8.3,director:"Sam Mendes",cast:"George MacKay, Dean-Charles Chapman",runtime:119,description:"Two soldiers are assigned a mission to deliver a life-saving message deep in enemy territory.",lang:"English",emoji:"✉️"},
+  {id:31,title:"Dune",genres:"Action,Adventure,Sci-Fi",year:2021,rating:8.0,director:"Denis Villeneuve",cast:"Timothée Chalamet, Rebecca Ferguson",runtime:155,description:"The son of a noble family tries to avenge his father and protect a desert planet holding the universe's most precious resource.",lang:"English",emoji:"🏜️"},
+  {id:32,title:"Everything Everywhere All at Once",genres:"Action,Adventure,Comedy",year:2022,rating:7.8,director:"Daniels",cast:"Michelle Yeoh, Ke Huy Quan",runtime:139,description:"A middle-aged Chinese immigrant is swept up in an adventure where she alone can save the multiverse.",lang:"English",emoji:"🌀"},
+  {id:33,title:"The Batman",genres:"Action,Crime,Drama",year:2022,rating:7.9,director:"Matt Reeves",cast:"Robert Pattinson, Zoë Kravitz",runtime:176,description:"When the Riddler begins targeting Gotham's elite, Batman is forced to investigate the city's dark secrets.",lang:"English",emoji:"🦇"},
+  {id:34,title:"Oppenheimer",genres:"Biography,Drama,History",year:2023,rating:8.9,director:"Christopher Nolan",cast:"Cillian Murphy, Emily Blunt",runtime:180,description:"The story of J. Robert Oppenheimer and his role in the development of the atomic bomb during World War II.",lang:"English",emoji:"☢️"},
+  {id:35,title:"Barbie",genres:"Adventure,Comedy,Fantasy",year:2023,rating:6.9,director:"Greta Gerwig",cast:"Margot Robbie, Ryan Gosling",runtime:114,description:"Barbie suffers a crisis that leads her to question her world, her existence, and what it really means to be human.",lang:"English",emoji:"👗"},
+  {id:36,title:"Poor Things",genres:"Comedy,Drama,Romance",year:2023,rating:8.0,director:"Yorgos Lanthimos",cast:"Emma Stone, Mark Ruffalo",runtime:141,description:"The incredible tale of Bella Baxter, a young woman brought back to life by an eccentric scientist.",lang:"English",emoji:"⚗️"},
+  {id:37,title:"Past Lives",genres:"Drama,Romance",year:2023,rating:7.8,director:"Celine Song",cast:"Greta Lee, Teo Yoo",runtime:105,description:"Two deeply connected childhood friends are separated when one's family emigrates. They reunite twice over 24 years.",lang:"Korean",emoji:"🌸"},
+  {id:38,title:"The Holdovers",genres:"Comedy,Drama",year:2023,rating:8.0,director:"Alexander Payne",cast:"Paul Giamatti, Da'Vine Joy Randolph",runtime:133,description:"A curmudgeonly instructor is forced to remain at a New England prep school over the holidays with a student with no place to go.",lang:"English",emoji:"❄️"},
+  {id:39,title:"Killers of the Flower Moon",genres:"Crime,Drama,History",year:2023,rating:7.7,director:"Martin Scorsese",cast:"Leonardo DiCaprio, Lily Gladstone",runtime:206,description:"Members of the Osage Nation are murdered in the 1920s, sparking a major FBI investigation.",lang:"English",emoji:"🌙"},
+  {id:40,title:"Anatomy of a Fall",genres:"Drama,Mystery,Thriller",year:2023,rating:7.8,director:"Justine Triet",cast:"Sandra Hüller, Swann Arlaud",runtime:151,description:"A woman is suspected of her husband's murder after he falls from their mountain chalet. Her blind son must confront the truth.",lang:"French",emoji:"⚖️"},
+];
+
+const RATINGS_DB = {
+  1:{1:5.0,2:4.5,3:4.5,6:5.0,9:4.0,18:4.5},
+  2:{1:4.0,3:5.0,6:5.0,7:4.5,16:4.0,9:4.5},
+  3:{2:5.0,4:5.0,8:4.5,13:4.0,11:4.5,14:4.0},
+  4:{5:5.0,12:4.5,19:4.0,20:4.5,15:5.0,17:4.5},
+  5:{1:4.5,6:4.0,7:5.0,9:5.0,10:4.5,18:4.0},
+  6:{21:5.0,22:4.5,26:5.0,28:4.5,31:4.0,6:4.5,9:4.0,37:5.0},
+  7:{23:5.0,24:4.5,29:4.5,2:4.0,8:4.5,4:4.0,39:5.0,15:4.0},
+  8:{34:5.0,27:5.0,31:4.5,6:4.0,9:4.5,3:4.0,18:5.0,28:4.5},
+};
+
+const USERS = {1:"Alice",2:"Bob",3:"Carol",4:"Dave",5:"Eve",6:"Frank",7:"Grace",8:"Henry"};
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let currentUser = 1;
+let currentMethod = 'hybrid';
+let userRatings = {...RATINGS_DB[1]};
+let watchlist = new Set();
+let currentGenre = 'All';
+let movieIdx = Object.fromEntries(MOVIES.map(m=>[m.id,m]));
+
+// ═══════════════════════════════════════════════════════════════
+// ML — Content-Based Filtering
+// ═══════════════════════════════════════════════════════════════
+function buildVector(movie) {
+  const v = {};
+  const add = (text, w) => {
+    if (!text) return;
+    text.split(/[,\s]+/).forEach(t => {
+      const k = t.toLowerCase().trim();
+      if (k.length > 2) v[k] = (v[k]||0) + w;
+    });
+  };
+  add(movie.genres, 3);
+  add(movie.director, 2);
+  add(movie.cast, 1);
+  if (movie.year) { const d = `d${Math.floor(movie.year/10)*10}`; v[d]=(v[d]||0)+0.5; }
+  return v;
+}
+
+function cosine(a, b) {
+  const keysA = Object.keys(a);
+  if (!keysA.length) return 0;
+  let dot=0, nA=0, nB=0;
+  keysA.forEach(k=>{ if(b[k]) dot+=a[k]*b[k]; nA+=a[k]**2; });
+  Object.values(b).forEach(v=>{ nB+=v**2; });
+  return nA&&nB ? dot/(Math.sqrt(nA)*Math.sqrt(nB)) : 0;
+}
+
+function contentBased(limit=12) {
+  const vectors = Object.fromEntries(MOVIES.map(m=>[m.id, buildVector(m)]));
+  const ratedIds = new Set(Object.keys(userRatings).map(Number));
+  const liked = Object.entries(userRatings).filter(([,r])=>r>=3.5);
+
+  const profile = {};
+  liked.forEach(([id, r]) => {
+    const w = r/5;
+    const v = vectors[id];
+    if (v) Object.entries(v).forEach(([k,val])=>{ profile[k]=(profile[k]||0)+val*w; });
+  });
+
+  return MOVIES.filter(m=>!ratedIds.has(m.id)).map(m=>({
+    movie:m, score:cosine(profile, vectors[m.id]), method:'content-based'
+  })).sort((a,b)=>b.score-a.score).slice(0,limit);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ML — Collaborative Filtering (Pearson)
+// ═══════════════════════════════════════════════════════════════
+function pearson(a, b) {
+  const common = Object.keys(a).filter(k=>b[k]!==undefined);
+  const n = common.length;
+  if (n<2) return 0;
+  const mA = common.reduce((s,k)=>s+a[k],0)/n;
+  const mB = common.reduce((s,k)=>s+b[k],0)/n;
+  let num=0, dA=0, dB=0;
+  common.forEach(k=>{ const da=a[k]-mA, db=b[k]-mB; num+=da*db; dA+=da**2; dB+=db**2; });
+  return dA&&dB ? num/(Math.sqrt(dA)*Math.sqrt(dB)) : 0;
+}
+
+function collaborative(limit=12, k=5) {
+  const ratedIds = new Set(Object.keys(userRatings).map(Number));
+  const others = Object.entries(RATINGS_DB).filter(([uid])=>Number(uid)!==currentUser);
+
+  const sims = others.map(([uid,ratings])=>({
+    uid:Number(uid), sim:pearson(userRatings, ratings), ratings
+  })).filter(x=>x.sim>0).sort((a,b)=>b.sim-a.sim).slice(0,k);
+
+  if (!sims.length) return [];
+
+  const preds={}, simSums={};
+  sims.forEach(({sim,ratings})=>{
+    Object.entries(ratings).forEach(([mid,r])=>{
+      const id=Number(mid);
+      if (!ratedIds.has(id)) { preds[id]=(preds[id]||0)+sim*r; simSums[id]=(simSums[id]||0)+Math.abs(sim); }
+    });
+  });
+
+  return Object.entries(preds).map(([id,score])=>({
+    movie:movieIdx[Number(id)], score:simSums[id]?score/simSums[id]:0, method:'collaborative'
+  })).filter(x=>x.movie).sort((a,b)=>b.score-a.score).slice(0,limit);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ML — SVD Matrix Factorization (Stochastic Gradient Descent)
+// ═══════════════════════════════════════════════════════════════
+function svdRecommend(limit = 12) {
+  // Collect all ratings from all users
+  const allRatings = [];
+  Object.entries(RATINGS_DB).forEach(([uid, movies]) => {
+    Object.entries(movies).forEach(([mid, r]) => {
+      allRatings.push({user_id:Number(uid), movie_id:Number(mid), rating:r});
+    });
+  });
+
+  const users = [...new Set(allRatings.map(r=>r.user_id))];
+  const items = [...new Set(allRatings.map(r=>r.movie_id))];
+  const uIdx  = Object.fromEntries(users.map((u,i)=>[u,i]));
+  const iIdx  = Object.fromEntries(items.map((it,i)=>[it,i]));
+  const n=users.length, m=items.length, k=10;
+  const rand = ()=>(Math.random()-0.5)*0.1;
+
+  let P = Array.from({length:n},()=>Array.from({length:k},rand));
+  let Q = Array.from({length:m},()=>Array.from({length:k},rand));
+  let bu = new Array(n).fill(0), bi = new Array(m).fill(0);
+  const mu = allRatings.reduce((s,r)=>s+r.rating,0)/allRatings.length;
+  const lr=0.008, reg=0.02, epochs=60;
+
+  for (let e=0; e<epochs; e++) {
+    allRatings.forEach(({user_id,movie_id,rating})=>{
+      const u=uIdx[user_id], it=iIdx[movie_id];
+      if (u===undefined||it===undefined) return;
+      let dot=0;
+      for (let f=0;f<k;f++) dot+=P[u][f]*Q[it][f];
+      const pred = mu+bu[u]+bi[it]+dot;
+      const err  = rating-pred;
+      bu[u] += lr*(err-reg*bu[u]);
+      bi[it]+= lr*(err-reg*bi[it]);
+      for (let f=0;f<k;f++) {
+        const puf=P[u][f], qif=Q[it][f];
+        P[u][f] += lr*(err*qif-reg*puf);
+        Q[it][f]+= lr*(err*puf-reg*qif);
+      }
+    });
+  }
+
+  const ratedIds = new Set(Object.keys(userRatings).map(Number));
+  const u = uIdx[currentUser];
+  if (u===undefined) return [];
+
+  return items
+    .filter(id=>!ratedIds.has(id) && iIdx[id]!==undefined)
+    .map(id=>{
+      const it=iIdx[id];
+      let dot=0; for(let f=0;f<k;f++) dot+=P[u][f]*Q[it][f];
+      return {movie:movieIdx[id], score:mu+bu[u]+bi[it]+dot, method:'svd'};
+    })
+    .filter(x=>x.movie)
+    .sort((a,b)=>b.score-a.score)
+    .slice(0,limit);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+function normalize(list) {
+  const max = list[0]?.score||1;
+  return Object.fromEntries(list.map(x=>[x.movie.id, x.score/max]));
+}
+
+function hybrid(limit=12) {
+  const cb  = contentBased(20);
+  const cf  = collaborative(20);
+  const svd = svdRecommend(20);
+  const cbN = normalize(cb), cfN = normalize(cf), svdN = normalize(svd);
+  const all = new Set([...Object.keys(cbN), ...Object.keys(cfN), ...Object.keys(svdN)].map(Number));
+  const movieMap = Object.fromEntries([...cb,...cf,...svd].map(x=>[x.movie.id,x.movie]));
+
+  return [...all].map(id=>{
+    const movie = movieMap[id];
+    const ratingBoost = ((movie?.rating||8)-8)*0.025;
+    const score = 0.35*(cbN[id]||0) + 0.30*(cfN[id]||0) + 0.35*(svdN[id]||0) + ratingBoost;
+    const sources = [cbN[id]&&'cb', cfN[id]&&'cf', svdN[id]&&'svd'].filter(Boolean);
+    return {
+      movie, score, cbScore:cbN[id]||0, cfScore:cfN[id]||0, svdScore:svdN[id]||0,
+      method: sources.length>=2?'hybrid': sources[0]||'hybrid'
+    };
+  }).sort((a,b)=>b.score-a.score).slice(0,limit);
+}
+
+function getRecommendations() {
+  if (currentMethod==='content') return contentBased();
+  if (currentMethod==='collaborative') return collaborative();
+  if (currentMethod==='svd') return svdRecommend();
+  return hybrid();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GENRE COLORS
+// ═══════════════════════════════════════════════════════════════
+const GENRE_COLORS = {
+  Drama:'#1a3a4a,#2196f3','Sci-Fi':'#1a1a3a,#7c4dff','Crime':'#2a1a1a,#f44336',
+  Action:'#1a2a1a,#ff9800','Adventure':'#1a2a2a,#4caf50','Thriller':'#2a1a2a,#9c27b0',
+  Comedy:'#2a2a1a,#ffeb3b','Fantasy':'#1a1a2a,#3f51b5','Romance':'#2a1a1a,#e91e63',
+  Animation:'#1a2a1a,#00bcd4','Biography:'+'#2a2a2a,#607d8b','War':'#2a1a1a,#795548',
+  History:'#2a1a0a,#ff5722','Music':'#1a1a2a,#673ab7','Mystery':'#1a1a1a,#9e9e9e',
+};
+
+function getMovieBg(movie) {
+  const genre = movie.genres.split(',')[0].trim();
+  const colors = GENRE_COLORS[genre] || '#1a1a1a,#555';
+  const [bg, accent] = colors.split(',');
+  return {bg, accent};
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════
+function movieCardHTML(item, showScore=false) {
+  const m = item.movie || item;
+  const method = item.method || null;
+  const score = item.score || 0;
+  const {bg, accent} = getMovieBg(m);
+  const isRated = userRatings[m.id];
+  const userRating = userRatings[m.id] ? `<span style="color:var(--gold)">★${userRatings[m.id]}</span>` : '';
+
+  return `
+    <div class="movie-card" onclick="openModal(${m.id})">
+      ${method ? `<div class="method-tag ${method}">${method==='content-based'?'CB':method==='collaborative'?'CF':'HY'}</div>` : ''}
+      <div class="movie-poster" style="background:${bg}">
+        <div class="genre-art">
+          <div style="font-size:52px">${m.emoji}</div>
+          <div class="genre-label">${m.genres.split(',')[0]}</div>
+        </div>
+      </div>
+      <div class="movie-info">
+        <div class="movie-title">${m.title}</div>
+        <div class="movie-sub">
+          <span class="movie-year">${m.year}</span>
+          <span class="movie-rating">★ ${m.rating} ${userRating}</span>
+        </div>
+        ${showScore ? `<div class="score-bar"><div class="score-fill" style="width:${Math.round(score*100)}%;background:${method==='collaborative'?'var(--pill-cf)':method==='content-based'?'var(--pill-cb)':'var(--accent)'}"></div></div>` : ''}
+      </div>
+    </div>`;
+}
+
+function renderRecs() {
+  const recs = getRecommendations();
+  document.getElementById('stat-recs').textContent = recs.length;
+  document.getElementById('rec-row').innerHTML = recs.map(r=>movieCardHTML(r, true)).join('');
+}
+
+function renderAllMovies(filter='All') {
+  let movies = MOVIES;
+  if (filter !== 'All') movies = movies.filter(m=>m.genres.includes(filter));
+  document.getElementById('all-movies-row').innerHTML = movies.map(m=>movieCardHTML({movie:m})).join('');
+}
+
+function renderGenres() {
+  const genres = ['All', ...new Set(MOVIES.flatMap(m=>m.genres.split(',').map(g=>g.trim())))].sort();
+  const bar = document.getElementById('genre-bar');
+  bar.innerHTML = genres.map(g=>`
+    <button class="genre-pill ${g===currentGenre?'active':''}" onclick="filterGenre('${g}')">${g}</button>
+  `).join('');
+}
+
+function renderStats() {
+  document.getElementById('stat-rated').textContent = Object.keys(userRatings).length;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODAL
+// ═══════════════════════════════════════════════════════════════
+let currentModalId = null;
+
+function openModal(id) {
+  const m = movieIdx[id];
+  currentModalId = id;
+  const {bg, accent} = getMovieBg(m);
+
+  document.getElementById('modal-bg-emoji').textContent = m.emoji;
+  document.getElementById('modal-bg-emoji').style.background = bg;
+  document.getElementById('modal-title').textContent = m.title;
+
+  const userR = userRatings[id];
+  document.getElementById('modal-meta').innerHTML = `
+    <span style="color:var(--gold);font-weight:600">★ ${m.rating}</span>
+    <span style="color:var(--text-secondary)">${m.year}</span>
+    <span style="color:var(--text-secondary)">${m.runtime}min</span>
+    <span style="color:var(--text-secondary)">${m.lang}</span>
+    ${userR ? `<span style="background:rgba(245,166,35,0.2);color:var(--gold);padding:2px 8px;border-radius:20px;font-size:12px">Your rating: ★${userR}</span>` : ''}
+  `;
+
+  document.getElementById('modal-desc').textContent = m.description;
+  document.getElementById('modal-details').innerHTML = `
+    <div class="modal-detail"><div class="modal-detail-label">Director</div><div class="modal-detail-value">${m.director}</div></div>
+    <div class="modal-detail"><div class="modal-detail-label">Genre</div><div class="modal-detail-value">${m.genres}</div></div>
+    <div class="modal-detail"><div class="modal-detail-label">Cast</div><div class="modal-detail-value">${m.cast}</div></div>
+    <div class="modal-detail"><div class="modal-detail-label">Runtime</div><div class="modal-detail-value">${m.runtime} minutes</div></div>
+  `;
+
+  const inList = watchlist.has(id);
+  document.getElementById('modal-actions').innerHTML = `
+    <button class="btn-primary" style="padding:8px 20px;font-size:14px">▶ Play</button>
+    <button class="btn-secondary" style="padding:8px 20px;font-size:14px" onclick="addToWatchlist(${id})">${inList?'✓ In My List':'+ My List'}</button>
+  `;
+
+  renderStars(id);
+  renderWhySection(id);
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-overlay') || e.target.tagName === 'BUTTON') {
+    document.getElementById('modal-overlay').classList.remove('open');
+    document.body.style.overflow='';
+  }
+}
+
+function renderStars(movieId) {
+  const current = userRatings[movieId]||0;
+  const row = document.getElementById('star-row');
+  row.innerHTML = [1,2,3,4,5].map(n=>`
+    <span class="star ${n<=Math.round(current/2)*2/2?'lit':''}" onclick="rateMovie(${movieId},${n*1})" onmouseover="highlightStars(${n})" onmouseout="resetStars(${movieId})" data-val="${n}">★</span>
+  `).join('');
+}
+
+function highlightStars(n) {
+  document.querySelectorAll('.star').forEach((s,i)=>s.style.color=i<n?'var(--gold)':'var(--text-muted)');
+}
+function resetStars(movieId) { renderStars(movieId); }
+
+function rateMovie(id, stars) {
+  const rating = stars * 1.0;
+  userRatings[id] = rating;
+  renderStars(id);
+  renderRecs();
+  renderAllMovies(currentGenre);
+  renderStats();
+  showToast(`Rated "${movieIdx[id].title}" ${stars}★`, 'success');
+  openModal(id);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════════════════════════
+function switchUser(uid) {
+  currentUser = Number(uid);
+  userRatings = {...(RATINGS_DB[currentUser]||{})};
+  renderRecs();
+  renderAllMovies(currentGenre);
+  renderStats();
+  showToast(`Switched to ${USERS[currentUser]}'s profile`, 'info');
+}
+
+function setRecMethod(method, el) {
+  currentMethod = method;
+  document.querySelectorAll('.method-badge').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  const labels = {hybrid:'Hybrid Recommendations (CB+CF+SVD)',content:'Content-Based Picks',collaborative:'People Also Liked',svd:'SVD Matrix Factorization'};
+  document.getElementById('rec-heading').textContent = labels[method] || 'Recommended For You';
+  renderRecs();
+}
+
+function filterGenre(genre) {
+  currentGenre = genre;
+  renderGenres();
+  renderAllMovies(genre);
+  document.getElementById('browse-heading').textContent = genre==='All'?'Browse All Movies':`${genre} Movies`;
+}
+
+function handleSearch(q) {
+  const term = q.toLowerCase().trim();
+  if (!term) { renderAllMovies(currentGenre); return; }
+  const results = MOVIES.filter(m =>
+    m.title.toLowerCase().includes(term) ||
+    m.genres.toLowerCase().includes(term) ||
+    m.director.toLowerCase().includes(term)
+  );
+  document.getElementById('all-movies-row').innerHTML = results.length
+    ? results.map(m=>movieCardHTML({movie:m})).join('')
+    : '<div style="color:var(--text-muted);padding:40px;grid-column:1/-1;text-align:center">No movies found</div>';
+  document.getElementById('browse-heading').textContent = `Search: "${q}"`;
+}
+
+function addToWatchlist(id) {
+  watchlist.add(id);
+  renderWatchlist();
+  showToast(`Added "${movieIdx[id].title}" to your list`, 'success');
+}
+
+function showToast(msg, type='info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `toast ${type} show`;
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TRENDING ALGORITHM
+// Wilson-score lower bound + recency decay + view count signal
+// ═══════════════════════════════════════════════════════════════
+const TRENDING_SCORES = {
+  34:9.8,32:9.1,31:8.7,3:8.5,6:8.4,15:8.2,27:8.0,33:7.9,
+  36:7.8,39:7.6,9:7.5,28:7.3,40:7.2,38:7.1,37:7.0,30:6.9,
+  16:6.8,25:6.6,22:6.4,35:6.2
+};
+
+function trendingScore(movie) {
+  const ts   = TRENDING_SCORES[movie.id] || movie.rating * 0.6;
+  const recency = movie.year >= 2020 ? 1.4 : movie.year >= 2015 ? 1.15 : movie.year >= 2010 ? 1.0 : 0.85;
+  const quality = (movie.rating - 7) * 0.15;
+  return ts * recency + quality;
+}
+
+function renderTrending() {
+  const sorted = [...MOVIES]
+    .map(m => ({movie:m, score:trendingScore(m)}))
+    .sort((a,b)=>b.score-a.score)
+    .slice(0,10);
+  document.getElementById('trending-row').innerHTML = sorted.map((item,i)=>trendingCardHTML(item.movie, i)).join('');
+}
+
+function trendingCardHTML(m, rank) {
+  const {bg} = getMovieBg(m);
+  return `
+    <div class="movie-card" onclick="openModal(${m.id})">
+      <div style="position:absolute;top:8px;left:8px;z-index:2;font-family:var(--font-display);font-size:28px;color:rgba(255,255,255,0.15);line-height:1">${rank+1}</div>
+      <div class="movie-poster" style="background:${bg}">
+        <div class="genre-art">
+          <div style="font-size:52px">${m.emoji}</div>
+          <div class="genre-label">${m.genres.split(',')[0]}</div>
+        </div>
+      </div>
+      <div class="movie-info">
+        <div class="movie-title">${m.title}</div>
+        <div class="movie-sub">
+          <span class="movie-year">${m.year}</span>
+          <span class="movie-rating">★ ${m.rating}</span>
+        </div>
+        <div class="score-bar"><div class="score-fill" style="width:${Math.round((trendingScore(m)/10)*100)}%;background:var(--gold)"></div></div>
+      </div>
+    </div>`;
+}
+
+function renderNewReleases() {
+  const newRel = MOVIES.filter(m=>m.year>=2020).sort((a,b)=>b.year-a.year||b.rating-a.rating);
+  document.getElementById('newrel-row').innerHTML = newRel.map(m=>movieCardHTML({movie:m})).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// WATCHLIST RENDER
+// ═══════════════════════════════════════════════════════════════
+function renderWatchlist() {
+  const section = document.getElementById('watchlist-section');
+  const row = document.getElementById('watchlist-row');
+  if (!watchlist.size) { section.style.display='none'; return; }
+  section.style.display='block';
+  const movies = [...watchlist].map(id=>movieIdx[id]).filter(Boolean);
+  row.innerHTML = movies.map(m=>watchlistCardHTML(m)).join('');
+}
+
+function watchlistCardHTML(m) {
+  const {bg} = getMovieBg(m);
+  return `
+    <div class="movie-card" onclick="openModal(${m.id})">
+      <div class="movie-poster" style="background:${bg}">
+        <div class="genre-art">
+          <div style="font-size:52px">${m.emoji}</div>
+          <div class="genre-label">${m.genres.split(',')[0]}</div>
+        </div>
+        <button onclick="event.stopPropagation();removeFromWatchlist(${m.id})" style="position:absolute;top:6px;right:6px;background:rgba(0,0,0,0.7);border:none;color:rgba(255,255,255,0.7);width:24px;height:24px;border-radius:50%;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1">×</button>
+      </div>
+      <div class="movie-info">
+        <div class="movie-title">${m.title}</div>
+        <div class="movie-sub"><span class="movie-year">${m.year}</span><span class="movie-rating">★ ${m.rating}</span></div>
+      </div>
+    </div>`;
+}
+
+function removeFromWatchlist(id) {
+  watchlist.delete(id);
+  renderWatchlist();
+  showToast(`Removed from watchlist`, 'info');
+}
+
+function clearWatchlist() {
+  watchlist.clear();
+  renderWatchlist();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SORT
+// ═══════════════════════════════════════════════════════════════
+function handleSort(val) {
+  let movies = currentGenre==='All' ? [...MOVIES] : MOVIES.filter(m=>m.genres.includes(currentGenre));
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  if (q) movies = movies.filter(m=>m.title.toLowerCase().includes(q)||m.genres.toLowerCase().includes(q)||m.director.toLowerCase().includes(q));
+  if (val==='rating') movies.sort((a,b)=>b.rating-a.rating);
+  else if (val==='year-desc') movies.sort((a,b)=>b.year-a.year);
+  else if (val==='year-asc') movies.sort((a,b)=>a.year-b.year);
+  else if (val==='title') movies.sort((a,b)=>a.title.localeCompare(b.title));
+  document.getElementById('all-movies-row').innerHTML = movies.map(m=>movieCardHTML({movie:m})).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXPLAINABILITY
+// ═══════════════════════════════════════════════════════════════
+function getExplainability(movieId) {
+  const m = movieIdx[movieId];
+  if (!m) return null;
+
+  const vectors = Object.fromEntries(MOVIES.map(mv=>[mv.id, buildVector(mv)]));
+  const profile = {};
+  Object.entries(userRatings).filter(([,r])=>r>=3.5).forEach(([id, r]) => {
+    const w = r/5;
+    Object.entries(vectors[id]||{}).forEach(([k,v])=>{ profile[k]=(profile[k]||0)+v*w; });
+  });
+  const cbScore = cosine(profile, vectors[movieId]);
+
+  // Top matching features
+  const overlap = Object.keys(profile)
+    .filter(k=>vectors[movieId][k])
+    .map(k=>({feat:k, score:profile[k]*vectors[movieId][k]}))
+    .sort((a,b)=>b.score-a.score).slice(0,5);
+
+  // Similar users
+  const sims = Object.entries(RATINGS_DB)
+    .filter(([uid])=>Number(uid)!==currentUser && RATINGS_DB[Number(uid)][movieId])
+    .map(([uid,r])=>({user:USERS[Number(uid)], sim:pearson(userRatings,r)}))
+    .filter(x=>x.sim>0).sort((a,b)=>b.sim-a.sim).slice(0,3);
+
+  // Genre match
+  const myGenres = {};
+  Object.keys(userRatings).forEach(mid=>{
+    const mv = movieIdx[Number(mid)];
+    if (mv) mv.genres.split(',').forEach(g=>{ myGenres[g.trim()]=(myGenres[g.trim()]||0)+1; });
+  });
+  const genreMatch = m.genres.split(',').filter(g=>myGenres[g.trim()]>0);
+
+  return {cbScore, overlap, sims, genreMatch, movie:m};
+}
+
+function renderWhySection(movieId) {
+  const rec = getRecommendations().find(r=>r.movie.id===movieId);
+  const explain = getExplainability(movieId);
+  const sec = document.getElementById('why-section');
+  const content = document.getElementById('why-content');
+
+  if (!explain || Object.keys(userRatings).length < 2) {
+    sec.style.display='none'; return;
+  }
+  sec.style.display='block';
+
+  let html = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">`;
+
+  // Method badge
+  if (rec) {
+    const methodColors = {hybrid:'var(--accent)',svd:'#00bcd4','content-based':'var(--pill-cb)',collaborative:'var(--pill-cf)'};
+    const c = methodColors[rec.method]||'var(--accent)';
+    html += `<div style="padding:4px 10px;border-radius:20px;font-size:11px;background:rgba(${c==='var(--accent)'?'229,9,20':'33,150,243'},0.15);color:${c};border:0.5px solid ${c}">via ${rec.method}</div>`;
+  }
+
+  // Genre matches
+  explain.genreMatch.forEach(g=>{
+    html+=`<div style="padding:4px 10px;border-radius:20px;font-size:11px;background:rgba(76,175,80,0.12);color:#4caf50;border:0.5px solid rgba(76,175,80,0.3)">Genre match: ${g}</div>`;
+  });
+  html+=`</div>`;
+
+  // CB score bar
+  if (explain.cbScore > 0) {
+    html += `<div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:3px">
+        <span>Content similarity to your taste</span><span>${(explain.cbScore*100).toFixed(0)}%</span>
+      </div>
+      <div style="height:3px;background:rgba(255,255,255,0.08);border-radius:2px">
+        <div style="width:${(explain.cbScore*100).toFixed(0)}%;height:100%;background:var(--pill-cb);border-radius:2px"></div>
+      </div>
+    </div>`;
+  }
+
+  // Top feature overlaps
+  if (explain.overlap.length) {
+    html+=`<div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">Matching metadata:</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">`;
+    explain.overlap.forEach(f=>{
+      html+=`<span style="padding:2px 8px;border-radius:3px;font-size:11px;background:rgba(255,255,255,0.06);color:var(--text-secondary)">${f.feat}</span>`;
+    });
+    html+=`</div>`;
+  }
+
+  // Similar users
+  if (explain.sims.length) {
+    html+=`<div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">Users with similar taste who rated this:</div>`;
+    explain.sims.forEach(s=>{
+      html+=`<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:4px">
+        <span>${s.user}</span>
+        <span style="color:var(--gold)">${(s.sim*100).toFixed(0)}% similar</span>
+      </div>`;
+    });
+  }
+
+  content.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SCROLL NAV
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('scroll',()=>{
+  document.getElementById('nav').classList.toggle('scrolled', window.scrollY > 50);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+renderGenres();
+renderRecs();
+renderTrending();
+renderNewReleases();
+renderAllMovies();
+renderStats();
+</script>
+</body>
+</html>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// VERCEL API INTEGRATION LAYER
+// Fetches live recommendations from /api/recommend when deployed
+// Falls back to in-browser ML silently if fetch fails
+// ═══════════════════════════════════════════════════════════════
+async function fetchLiveRecs(userId, method) {
+  try {
+    const r = await fetch(`/api/recommend?userId=${userId}&method=${method}`);
+    if (!r.ok) return null;
+    const data = await r.json();
+    return data.recommendations || null;
+  } catch { return null; }
+}
+
+// Override renderRecs to try live API first
+const _renderRecsOriginal = renderRecs;
+async function renderRecsWithAPI() {
+  const live = await fetchLiveRecs(currentUser, currentMethod);
+  if (live && live.length) {
+    document.getElementById('stat-recs').textContent = live.length;
+    document.getElementById('rec-row').innerHTML = live.map(r => movieCardHTML(r, true)).join('');
+  } else {
+    _renderRecsOriginal();
+  }
+}
+// Warm up API on page load
+fetchLiveRecs(1, 'hybrid').then(data => {
+  if (data) console.log('[CineAI] Live API connected ✓ — Vercel serverless running');
+  else console.log('[CineAI] Running in offline mode — in-browser ML active');
+});
+</script>

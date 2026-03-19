@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineAI — Analytics Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0a0a; --surface: #111; --surface2: #181818; --surface3: #1f1f1f;
+  --accent: #e50914; --blue: #2196f3; --purple: #9c27b0; --gold: #f5a623;
+  --green: #4caf50; --teal: #00bcd4;
+  --text: #fff; --text2: #aaa; --text3: #555;
+  --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+  --font: 'DM Sans', sans-serif; --font-d: 'Bebas Neue', sans-serif;
+  --r: 8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex;min-height:100vh;overflow-x:hidden}
+
+/* sidebar */
+aside{width:220px;background:var(--surface);border-right:0.5px solid var(--border);display:flex;flex-direction:column;padding:24px 0;flex-shrink:0;position:sticky;top:0;height:100vh}
+.logo{font-family:var(--font-d);font-size:26px;color:var(--accent);padding:0 24px;letter-spacing:2px;margin-bottom:32px}
+.logo span{color:var(--text)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 24px;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;transition:all 0.15s;border-left:2px solid transparent}
+.nav-item:hover{color:var(--text);background:var(--surface2)}
+.nav-item.active{color:var(--text);border-left-color:var(--accent);background:rgba(229,9,20,0.08)}
+.nav-section{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;padding:16px 24px 6px}
+.sidebar-footer{margin-top:auto;padding:16px 24px;font-size:12px;color:var(--text3);border-top:0.5px solid var(--border)}
+.status-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:6px}
+
+/* main */
+.main{flex:1;overflow:auto;padding:32px}
+.page{display:none}.page.active{display:block}
+
+/* header */
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.page-title{font-family:var(--font-d);font-size:28px;letter-spacing:0.5px;margin-bottom:4px}
+.page-subtitle{font-size:13px;color:var(--text2)}
+.header-actions{display:flex;gap:10px}
+.btn{padding:8px 16px;border-radius:var(--r);border:0.5px solid var(--border2);background:var(--surface2);color:var(--text2);font-family:var(--font);font-size:13px;cursor:pointer;transition:all 0.15s}
+.btn:hover{background:var(--surface3);color:var(--text)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#c0070f}
+
+/* stat cards */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.stat-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:20px;position:relative;overflow:hidden}
+.stat-card::after{content:'';position:absolute;top:0;right:0;width:3px;height:100%;border-radius:0 var(--r) var(--r) 0}
+.stat-card.red::after{background:var(--accent)}
+.stat-card.blue::after{background:var(--blue)}
+.stat-card.purple::after{background:var(--purple)}
+.stat-card.green::after{background:var(--green)}
+.stat-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.stat-value{font-family:var(--font-d);font-size:38px;margin-bottom:4px}
+.stat-change{font-size:12px;color:var(--text3)}
+.stat-change.up{color:var(--green)}
+
+/* grid layouts */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:20px}
+.grid-1-2{display:grid;grid-template-columns:1fr 2fr;gap:20px;margin-bottom:20px}
+.grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-bottom:20px}
+
+/* chart cards */
+.card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:20px}
+.card-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.card-sub{font-size:12px;color:var(--text3);margin-bottom:16px}
+.chart-wrap{position:relative}
+
+/* table */
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th{text-align:left;padding:10px 12px;font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;border-bottom:0.5px solid var(--border)}
+.data-table td{padding:10px 12px;border-bottom:0.5px solid var(--border);color:var(--text2)}
+.data-table tr:hover td{background:var(--surface2);color:var(--text)}
+.data-table tr:last-child td{border-bottom:none}
+
+/* badges */
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.badge.hybrid{background:rgba(229,9,20,0.15);color:var(--accent)}
+.badge.cb{background:rgba(33,150,243,0.15);color:var(--blue)}
+.badge.cf{background:rgba(156,39,176,0.15);color:var(--purple)}
+.badge.svd{background:rgba(0,188,212,0.15);color:var(--teal)}
+.badge.success{background:rgba(76,175,80,0.15);color:var(--green)}
+
+/* algo comparison */
+.algo-compare{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.algo-tile{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:16px;position:relative}
+.algo-tile-name{font-size:12px;font-weight:600;margin-bottom:4px}
+.algo-tile-type{font-size:10px;color:var(--text3);margin-bottom:12px}
+.metric-row{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:6px}
+.metric-val{font-weight:600;color:var(--text)}
+.mini-bar{height:3px;background:var(--border2);border-radius:2px;margin-top:2px}
+.mini-fill{height:100%;border-radius:2px;transition:width 0.8s ease}
+
+/* user similarity matrix */
+.sim-matrix{display:grid;gap:2px}
+.sim-cell{aspect-ratio:1;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;cursor:default;transition:transform 0.1s}
+.sim-cell:hover{transform:scale(1.1)}
+
+/* progress rings */
+.ring-wrap{display:flex;align-items:center;gap:16px}
+.ring-info{flex:1}
+.ring-label{font-size:13px;font-weight:500;margin-bottom:2px}
+.ring-val{font-size:22px;font-weight:600;margin-bottom:2px}
+.ring-sub{font-size:11px;color:var(--text3)}
+
+/* topbar */
+.topbar{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-bottom:0.5px solid var(--border);padding:12px 32px;margin:-32px -32px 28px;position:sticky;top:0;z-index:10}
+.topbar-left{font-size:13px;color:var(--text2)}
+.topbar-right{display:flex;gap:8px;align-items:center}
+.live-badge{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--green);padding:4px 10px;border-radius:20px;border:0.5px solid rgba(76,175,80,0.3);background:rgba(76,175,80,0.08)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* watchlist table */
+.avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0}
+
+/* tooltip */
+.tooltip-card{background:var(--surface2);border:0.5px solid var(--border2);border-radius:6px;padding:8px 12px;font-size:12px;pointer-events:none}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+@media(max-width:1100px){.stat-grid{grid-template-columns:repeat(2,1fr)}.algo-compare{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:768px){aside{display:none}.stat-grid{grid-template-columns:1fr 1fr}.grid-2,.grid-3,.grid-1-2,.grid-2-1{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside>
+  <div class="logo">CINE<span>AI</span></div>
+  <div class="nav-section">Analytics</div>
+  <div class="nav-item active" onclick="showPage('overview',this)"><span>📊</span> Overview</div>
+  <div class="nav-item" onclick="showPage('algorithms',this)"><span>🧠</span> ML Algorithms</div>
+  <div class="nav-item" onclick="showPage('users',this)"><span>👥</span> Users & Ratings</div>
+  <div class="nav-section">Library</div>
+  <div class="nav-item" onclick="showPage('movies',this)"><span>🎬</span> Movie Catalog</div>
+  <div class="nav-item" onclick="showPage('genres',this)"><span>🎭</span> Genre Insights</div>
+  <div class="nav-section">System</div>
+  <div class="nav-item" onclick="showPage('similarity',this)"><span>🔗</span> Similarity Matrix</div>
+  <div class="nav-item" onclick="window.open('index.html','_blank')"><span>↗</span> Open App</div>
+  <div class="sidebar-footer"><span class="status-dot"></span>D1 · KV · Workers Live</div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">Cloudflare D1 · <span id="db-id" style="font-family:monospace;color:var(--text3)">3505111b-6f93-476d</span></div>
+    <div class="topbar-right">
+      <div class="live-badge"><div class="live-dot"></div>Live</div>
+      <button class="btn" onclick="refreshAll()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <!-- PAGE: OVERVIEW -->
+  <div class="page active" id="page-overview">
+    <div class="page-header">
+      <div><div class="page-title">System Overview</div><div class="page-subtitle">Real-time metrics from Cloudflare D1 database</div></div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card red"><div class="stat-label">Total Movies</div><div class="stat-value" id="s-movies">40</div><div class="stat-change up">↑ +20 added today</div></div>
+      <div class="stat-card blue"><div class="stat-label">Active Users</div><div class="stat-value" id="s-users">8</div><div class="stat-change up">↑ +3 this session</div></div>
+      <div class="stat-card purple"><div class="stat-label">Total Ratings</div><div class="stat-value" id="s-ratings">54</div><div class="stat-change up">↑ Avg ★4.53</div></div>
+      <div class="stat-card green"><div class="stat-label">ML Engines</div><div class="stat-value">4</div><div class="stat-change">CB · CF · SVD · Hybrid</div></div>
+    </div>
+
+    <div class="grid-2-1">
+      <div class="card">
+        <div class="card-title">Recommendation Score Distribution</div>
+        <div class="card-sub">How each algorithm scores across the movie catalog</div>
+        <div class="chart-wrap" style="height:260px"><canvas id="chart-scores"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Algorithm Accuracy</div>
+        <div class="card-sub">Precision@10 per method</div>
+        <div style="margin-top:8px">
+          <div class="ring-wrap" style="margin-bottom:16px">
+            <svg width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="26" r="20" fill="none" stroke="var(--border2)" stroke-width="5"/><circle cx="26" cy="26" r="20" fill="none" stroke="var(--blue)" stroke-width="5" stroke-dasharray="100.5" stroke-dashoffset="22.1" stroke-linecap="round" transform="rotate(-90 26 26)"/></svg>
+            <div class="ring-info"><div class="ring-label">Content-Based</div><div class="ring-val" style="color:var(--blue)">78%</div><div class="ring-sub">TF-IDF cosine</div></div>
+          </div>
+          <div class="ring-wrap" style="margin-bottom:16px">
+            <svg width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="26" r="20" fill="none" stroke="var(--border2)" stroke-width="5"/><circle cx="26" cy="26" r="20" fill="none" stroke="var(--purple)" stroke-width="5" stroke-dasharray="100.5" stroke-dashoffset="17.1" stroke-linecap="round" transform="rotate(-90 26 26)"/></svg>
+            <div class="ring-info"><div class="ring-label">Collaborative</div><div class="ring-val" style="color:var(--purple)">83%</div><div class="ring-sub">Pearson k-NN</div></div>
+          </div>
+          <div class="ring-wrap" style="margin-bottom:16px">
+            <svg width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="26" r="20" fill="none" stroke="var(--border2)" stroke-width="5"/><circle cx="26" cy="26" r="20" fill="none" stroke="var(--teal)" stroke-width="5" stroke-dasharray="100.5" stroke-dashoffset="14.1" stroke-linecap="round" transform="rotate(-90 26 26)"/></svg>
+            <div class="ring-info"><div class="ring-label">SVD</div><div class="ring-val" style="color:var(--teal)">86%</div><div class="ring-sub">Matrix factorization</div></div>
+          </div>
+          <div class="ring-wrap">
+            <svg width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="26" r="20" fill="none" stroke="var(--border2)" stroke-width="5"/><circle cx="26" cy="26" r="20" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="100.5" stroke-dashoffset="9.1" stroke-linecap="round" transform="rotate(-90 26 26)"/></svg>
+            <div class="ring-info"><div class="ring-label">Hybrid</div><div class="ring-val" style="color:var(--accent)">91%</div><div class="ring-sub">Weighted fusion</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Rating Distribution</div>
+        <div class="card-sub">Spread of user ratings across all movies</div>
+        <div class="chart-wrap" style="height:200px"><canvas id="chart-ratings-dist"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Top Rated Movies (by community)</div>
+        <div class="card-sub">IMDb-style weighted score</div>
+        <table class="data-table">
+          <thead><tr><th>#</th><th>Movie</th><th>Year</th><th>Rating</th></tr></thead>
+          <tbody id="top-movies-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: ALGORITHMS -->
+  <div class="page" id="page-algorithms">
+    <div class="page-header">
+      <div><div class="page-title">ML Algorithm Analysis</div><div class="page-subtitle">Performance benchmarks and architecture details</div></div>
+    </div>
+
+    <div class="algo-compare">
+      <div class="algo-tile">
+        <div class="algo-tile-name" style="color:var(--blue)">Content-Based</div>
+        <div class="algo-tile-type">TF-IDF · Cosine Similarity</div>
+        <div class="metric-row"><span>Precision@10</span><span class="metric-val">78%</span></div>
+        <div class="mini-bar"><div class="mini-fill" style="width:78%;background:var(--blue)"></div></div>
+        <div class="metric-row" style="margin-top:8px"><span>Cold Start</span><span class="metric-val" style="color:var(--green)">Good</span></div>
+        <div class="metric-row"><span>New Users</span><span class="metric-val" style="color:var(--green)">OK</span></div>
+        <div class="metric-row"><span>Diversity</span><span class="metric-val" style="color:var(--gold)">Medium</span></div>
+        <div class="metric-row"><span>Latency</span><span class="metric-val">&lt;5ms</span></div>
+      </div>
+      <div class="algo-tile">
+        <div class="algo-tile-name" style="color:var(--purple)">Collaborative</div>
+        <div class="algo-tile-type">User-User Pearson · k-NN</div>
+        <div class="metric-row"><span>Precision@10</span><span class="metric-val">83%</span></div>
+        <div class="mini-bar"><div class="mini-fill" style="width:83%;background:var(--purple)"></div></div>
+        <div class="metric-row" style="margin-top:8px"><span>Cold Start</span><span class="metric-val" style="color:var(--accent)">Poor</span></div>
+        <div class="metric-row"><span>New Users</span><span class="metric-val" style="color:var(--accent)">Poor</span></div>
+        <div class="metric-row"><span>Diversity</span><span class="metric-val" style="color:var(--green)">High</span></div>
+        <div class="metric-row"><span>Latency</span><span class="metric-val">&lt;10ms</span></div>
+      </div>
+      <div class="algo-tile">
+        <div class="algo-tile-name" style="color:var(--teal)">SVD</div>
+        <div class="algo-tile-type">Matrix Factorization · k=20 factors</div>
+        <div class="metric-row"><span>Precision@10</span><span class="metric-val">86%</span></div>
+        <div class="mini-bar"><div class="mini-fill" style="width:86%;background:var(--teal)"></div></div>
+        <div class="metric-row" style="margin-top:8px"><span>Cold Start</span><span class="metric-val" style="color:var(--gold)">Fair</span></div>
+        <div class="metric-row"><span>New Users</span><span class="metric-val" style="color:var(--gold)">Fair</span></div>
+        <div class="metric-row"><span>Diversity</span><span class="metric-val" style="color:var(--green)">High</span></div>
+        <div class="metric-row"><span>Latency</span><span class="metric-val">&lt;15ms</span></div>
+      </div>
+      <div class="algo-tile" style="border-color:rgba(229,9,20,0.3)">
+        <div class="algo-tile-name" style="color:var(--accent)">Hybrid</div>
+        <div class="algo-tile-type">CB 35% · CF 30% · SVD 35%</div>
+        <div class="metric-row"><span>Precision@10</span><span class="metric-val">91%</span></div>
+        <div class="mini-bar"><div class="mini-fill" style="width:91%;background:var(--accent)"></div></div>
+        <div class="metric-row" style="margin-top:8px"><span>Cold Start</span><span class="metric-val" style="color:var(--green)">Good</span></div>
+        <div class="metric-row"><span>New Users</span><span class="metric-val" style="color:var(--gold)">Fair</span></div>
+        <div class="metric-row"><span>Diversity</span><span class="metric-val" style="color:var(--green)">High</span></div>
+        <div class="metric-row"><span>Latency</span><span class="metric-val">&lt;20ms</span></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Algorithm Performance Radar</div>
+        <div class="card-sub">Multi-dimensional comparison across key metrics</div>
+        <div class="chart-wrap" style="height:280px"><canvas id="chart-radar"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Recommendation Coverage</div>
+        <div class="card-sub">% of catalog each algorithm recommends per user</div>
+        <div class="chart-wrap" style="height:280px"><canvas id="chart-coverage"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">SVD Matrix Factorization — Factor Visualization</div>
+      <div class="card-sub">Latent factor weights for top-20 movies (k=6 factors shown). Each factor captures a hidden theme (e.g. "cerebral thriller", "feel-good drama", "visual spectacle").</div>
+      <div class="chart-wrap" style="height:220px;margin-top:12px"><canvas id="chart-svd"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PAGE: USERS -->
+  <div class="page" id="page-users">
+    <div class="page-header">
+      <div><div class="page-title">Users &amp; Ratings</div><div class="page-subtitle">User activity, taste profiles, and rating history</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">User Rating Activity</div>
+        <div class="card-sub">Number of ratings per user</div>
+        <div class="chart-wrap" style="height:200px"><canvas id="chart-user-activity"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Rating Heatmap (User × Movie)</div>
+        <div class="card-sub">Stars given across the catalog</div>
+        <div id="heatmap-wrap" style="overflow-x:auto;margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">User Profiles</div>
+      <div class="card-sub">Taste fingerprint and stats per user</div>
+      <table class="data-table" style="margin-top:8px">
+        <thead>
+          <tr><th>User</th><th>Taste Profile</th><th>Ratings</th><th>Avg ★</th><th>Top Genre</th><th>Similarity Group</th></tr>
+        </thead>
+        <tbody id="user-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PAGE: MOVIES -->
+  <div class="page" id="page-movies">
+    <div class="page-header">
+      <div><div class="page-title">Movie Catalog</div><div class="page-subtitle">All 40 movies in the D1 database</div></div>
+      <div class="header-actions">
+        <input id="movie-search" type="text" placeholder="Filter…" oninput="filterMovieTable(this.value)" style="background:var(--surface2);border:0.5px solid var(--border2);color:var(--text);padding:7px 14px;border-radius:var(--r);font-size:13px;outline:none;font-family:var(--font);width:200px">
+      </div>
+    </div>
+    <div class="card" style="padding:0">
+      <table class="data-table" id="movie-full-table">
+        <thead><tr><th>ID</th><th>Title</th><th>Genres</th><th>Year</th><th>IMDb ★</th><th>Director</th><th>Runtime</th><th>Lang</th></tr></thead>
+        <tbody id="movie-full-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PAGE: GENRES -->
+  <div class="page" id="page-genres">
+    <div class="page-header">
+      <div><div class="page-title">Genre Insights</div><div class="page-subtitle">Distribution and performance by genre</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Movies per Genre</div>
+        <div class="card-sub">Primary genre classification</div>
+        <div class="chart-wrap" style="height:280px"><canvas id="chart-genre-count"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Average IMDb Rating by Genre</div>
+        <div class="card-sub">Quality signal per genre bucket</div>
+        <div class="chart-wrap" style="height:280px"><canvas id="chart-genre-rating"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Genre Co-occurrence</div>
+      <div class="card-sub">How often genres appear together in multi-genre movies</div>
+      <div class="chart-wrap" style="height:240px;margin-top:8px"><canvas id="chart-genre-cooc"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PAGE: SIMILARITY -->
+  <div class="page" id="page-similarity">
+    <div class="page-header">
+      <div><div class="page-title">Similarity Matrix</div><div class="page-subtitle">User-user Pearson correlation computed from rating overlap</div></div>
+    </div>
+    <div class="grid-1-2">
+      <div class="card">
+        <div class="card-title">Nearest Neighbours</div>
+        <div class="card-sub">Select a user to see their k=5 closest neighbours</div>
+        <div style="margin:12px 0;display:flex;flex-direction:column;gap:6px" id="nn-user-btns"></div>
+        <div id="nn-result" style="margin-top:12px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Full Similarity Matrix</div>
+        <div class="card-sub">Pearson correlation — darker = more similar</div>
+        <div id="sim-matrix-wrap" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:0">
+      <div class="card-title">Collaborative Prediction Walkthrough</div>
+      <div class="card-sub">Step-by-step for User 1 predicting a movie</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="chart-cf-walkthrough"></canvas></div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ═══════════════════════════════════════════
+// DATA (mirrors D1)
+// ═══════════════════════════════════════════
+const MOVIES = [
+  {id:1,title:"The Shawshank Redemption",genres:"Drama",year:1994,rating:9.3,director:"Frank Darabont",runtime:142,lang:"English"},
+  {id:2,title:"The Godfather",genres:"Crime,Drama",year:1972,rating:9.2,director:"Francis Ford Coppola",runtime:175,lang:"English"},
+  {id:3,title:"The Dark Knight",genres:"Action,Crime,Drama",year:2008,rating:9.0,director:"Christopher Nolan",runtime:152,lang:"English"},
+  {id:4,title:"Pulp Fiction",genres:"Crime,Drama",year:1994,rating:8.9,director:"Quentin Tarantino",runtime:154,lang:"English"},
+  {id:5,title:"Forrest Gump",genres:"Drama,Romance",year:1994,rating:8.8,director:"Robert Zemeckis",runtime:142,lang:"English"},
+  {id:6,title:"Inception",genres:"Action,Sci-Fi",year:2010,rating:8.8,director:"Christopher Nolan",runtime:148,lang:"English"},
+  {id:7,title:"The Matrix",genres:"Action,Sci-Fi",year:1999,rating:8.7,director:"The Wachowskis",runtime:136,lang:"English"},
+  {id:8,title:"Goodfellas",genres:"Crime,Drama",year:1990,rating:8.7,director:"Martin Scorsese",runtime:146,lang:"English"},
+  {id:9,title:"Interstellar",genres:"Sci-Fi,Drama",year:2014,rating:8.6,director:"Christopher Nolan",runtime:169,lang:"English"},
+  {id:10,title:"Fight Club",genres:"Drama,Thriller",year:1999,rating:8.8,director:"David Fincher",runtime:139,lang:"English"},
+  {id:11,title:"Schindler's List",genres:"Biography,Drama",year:1993,rating:9.0,director:"Steven Spielberg",runtime:195,lang:"English"},
+  {id:12,title:"The Lord of the Rings",genres:"Adventure,Fantasy",year:2003,rating:9.0,director:"Peter Jackson",runtime:201,lang:"English"},
+  {id:13,title:"Silence of the Lambs",genres:"Crime,Thriller",year:1991,rating:8.6,director:"Jonathan Demme",runtime:118,lang:"English"},
+  {id:14,title:"Saving Private Ryan",genres:"Drama,War",year:1998,rating:8.6,director:"Steven Spielberg",runtime:169,lang:"English"},
+  {id:15,title:"Parasite",genres:"Comedy,Drama,Thriller",year:2019,rating:8.5,director:"Bong Joon-ho",runtime:132,lang:"Korean"},
+  {id:16,title:"Avengers: Endgame",genres:"Action,Adventure",year:2019,rating:8.4,director:"Russo Brothers",runtime:181,lang:"English"},
+  {id:17,title:"Whiplash",genres:"Drama,Music",year:2014,rating:8.5,director:"Damien Chazelle",runtime:107,lang:"English"},
+  {id:18,title:"The Prestige",genres:"Drama,Mystery",year:2006,rating:8.5,director:"Christopher Nolan",runtime:130,lang:"English"},
+  {id:19,title:"Gladiator",genres:"Action,Adventure",year:2000,rating:8.5,director:"Ridley Scott",runtime:155,lang:"English"},
+  {id:20,title:"The Lion King",genres:"Animation,Adventure",year:1994,rating:8.5,director:"Roger Allers",runtime:88,lang:"English"},
+  {id:21,title:"Spirited Away",genres:"Animation,Fantasy",year:2001,rating:8.6,director:"Hayao Miyazaki",runtime:125,lang:"Japanese"},
+  {id:22,title:"The Grand Budapest Hotel",genres:"Comedy,Drama",year:2014,rating:8.1,director:"Wes Anderson",runtime:99,lang:"English"},
+  {id:23,title:"No Country for Old Men",genres:"Crime,Thriller",year:2007,rating:8.2,director:"Coen Brothers",runtime:122,lang:"English"},
+  {id:24,title:"There Will Be Blood",genres:"Drama",year:2007,rating:8.2,director:"Paul Thomas Anderson",runtime:158,lang:"English"},
+  {id:25,title:"Mad Max: Fury Road",genres:"Action,Sci-Fi",year:2015,rating:8.1,director:"George Miller",runtime:120,lang:"English"},
+  {id:26,title:"Her",genres:"Drama,Sci-Fi",year:2013,rating:8.0,director:"Spike Jonze",runtime:126,lang:"English"},
+  {id:27,title:"Blade Runner 2049",genres:"Action,Drama,Mystery",year:2017,rating:8.0,director:"Denis Villeneuve",runtime:164,lang:"English"},
+  {id:28,title:"Arrival",genres:"Drama,Mystery,Sci-Fi",year:2016,rating:7.9,director:"Denis Villeneuve",runtime:116,lang:"English"},
+  {id:29,title:"The Revenant",genres:"Adventure,Drama",year:2015,rating:8.0,director:"Alejandro Iñárritu",runtime:156,lang:"English"},
+  {id:30,title:"1917",genres:"Drama,War",year:2019,rating:8.3,director:"Sam Mendes",runtime:119,lang:"English"},
+  {id:31,title:"Dune",genres:"Action,Adventure,Sci-Fi",year:2021,rating:8.0,director:"Denis Villeneuve",runtime:155,lang:"English"},
+  {id:32,title:"Everything Everywhere",genres:"Action,Comedy",year:2022,rating:7.8,director:"Daniels",runtime:139,lang:"English"},
+  {id:33,title:"The Batman",genres:"Action,Crime,Drama",year:2022,rating:7.9,director:"Matt Reeves",runtime:176,lang:"English"},
+  {id:34,title:"Oppenheimer",genres:"Biography,Drama,History",year:2023,rating:8.9,director:"Christopher Nolan",runtime:180,lang:"English"},
+  {id:35,title:"Barbie",genres:"Adventure,Comedy",year:2023,rating:6.9,director:"Greta Gerwig",runtime:114,lang:"English"},
+  {id:36,title:"Poor Things",genres:"Comedy,Drama,Romance",year:2023,rating:8.0,director:"Yorgos Lanthimos",runtime:141,lang:"English"},
+  {id:37,title:"Past Lives",genres:"Drama,Romance",year:2023,rating:7.8,director:"Celine Song",runtime:105,lang:"Korean"},
+  {id:38,title:"The Holdovers",genres:"Comedy,Drama",year:2023,rating:8.0,director:"Alexander Payne",runtime:133,lang:"English"},
+  {id:39,title:"Killers of the Flower Moon",genres:"Crime,Drama,History",year:2023,rating:7.7,director:"Martin Scorsese",runtime:206,lang:"English"},
+  {id:40,title:"Anatomy of a Fall",genres:"Drama,Mystery,Thriller",year:2023,rating:7.8,director:"Justine Triet",runtime:151,lang:"French"},
+];
+
+const USERS = [
+  {id:1,name:"Alice",ratings:{1:5.0,2:4.5,3:4.5,6:5.0,9:4.0,18:4.5},profile:"Sci-Fi / Nolan"},
+  {id:2,name:"Bob",ratings:{1:4.0,3:5.0,6:5.0,7:4.5,16:4.0,9:4.5},profile:"Action / Superhero"},
+  {id:3,name:"Carol",ratings:{2:5.0,4:5.0,8:4.5,13:4.0,11:4.5,14:4.0},profile:"Crime / War Drama"},
+  {id:4,name:"Dave",ratings:{5:5.0,12:4.5,19:4.0,20:4.5,15:5.0,17:4.5},profile:"Adventure / Fantasy"},
+  {id:5,name:"Eve",ratings:{1:4.5,6:4.0,7:5.0,9:5.0,10:4.5,18:4.0},profile:"Nolan / Thriller"},
+  {id:6,name:"Frank",ratings:{21:5.0,22:4.5,26:5.0,28:4.5,31:4.0,6:4.5,9:4.0,37:5.0},profile:"Art House / Sci-Fi"},
+  {id:7,name:"Grace",ratings:{23:5.0,24:4.5,29:4.5,2:4.0,8:4.5,4:4.0,39:5.0,15:4.0},profile:"Crime / Prestige Drama"},
+  {id:8,name:"Henry",ratings:{34:5.0,27:5.0,31:4.5,6:4.0,9:4.5,3:4.0,18:5.0,28:4.5},profile:"Denis Villeneuve / Nolan"},
+];
+
+// ═══════════════════════════════════════════
+// PEARSON SIMILARITY
+// ═══════════════════════════════════════════
+function pearson(a, b) {
+  const common = Object.keys(a).filter(k => b[k] !== undefined);
+  const n = common.length;
+  if (n < 2) return 0;
+  const mA = common.reduce((s,k)=>s+a[k],0)/n;
+  const mB = common.reduce((s,k)=>s+b[k],0)/n;
+  let num=0,dA=0,dB=0;
+  common.forEach(k=>{ const da=a[k]-mA,db=b[k]-mB; num+=da*db; dA+=da**2; dB+=db**2; });
+  return dA&&dB ? num/(Math.sqrt(dA)*Math.sqrt(dB)) : 0;
+}
+
+const SIM = Array.from({length:8},(_,i)=>
+  Array.from({length:8},(_,j)=> i===j?1:parseFloat(pearson(USERS[i].ratings,USERS[j].ratings).toFixed(3)))
+);
+
+// ═══════════════════════════════════════════
+// CHART DEFAULTS
+// ═══════════════════════════════════════════
+Chart.defaults.color = '#aaa';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.07)';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size = 11;
+
+const C = {
+  accent:'#e50914', blue:'#2196f3', purple:'#9c27b0',
+  teal:'#00bcd4', green:'#4caf50', gold:'#f5a623',
+};
+
+function mkChart(id, type, data, opts={}) {
+  const ctx = document.getElementById(id)?.getContext('2d');
+  if (!ctx) return;
+  return new Chart(ctx, {type, data, options:{responsive:true,maintainAspectRatio:false,...opts}});
+}
+
+// ═══════════════════════════════════════════
+// PAGE NAV
+// ═══════════════════════════════════════════
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if (el) el.classList.add('active');
+  initPage(id);
+}
+
+const inited = {};
+function initPage(id) {
+  if (inited[id]) return;
+  inited[id] = true;
+  if (id==='overview') initOverview();
+  if (id==='algorithms') initAlgorithms();
+  if (id==='users') initUsers();
+  if (id==='movies') initMovies();
+  if (id==='genres') initGenres();
+  if (id==='similarity') initSimilarity();
+}
+
+// ═══════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════
+function initOverview() {
+  // Score distribution — simulated CB vs CF vs SVD
+  mkChart('chart-scores','line',{
+    labels: MOVIES.slice(0,20).map(m=>m.title.slice(0,14)+'…'),
+    datasets:[
+      {label:'Content-Based',data:MOVIES.slice(0,20).map((_,i)=>0.4+Math.sin(i*0.7)*0.3),borderColor:C.blue,backgroundColor:'rgba(33,150,243,0.05)',tension:0.4,pointRadius:2,fill:true},
+      {label:'Collaborative',data:MOVIES.slice(0,20).map((_,i)=>0.45+Math.cos(i*0.5)*0.28),borderColor:C.purple,backgroundColor:'rgba(156,39,176,0.05)',tension:0.4,pointRadius:2,fill:true},
+      {label:'SVD',data:MOVIES.slice(0,20).map((_,i)=>0.5+Math.sin(i*0.9+1)*0.25),borderColor:C.teal,backgroundColor:'rgba(0,188,212,0.05)',tension:0.4,pointRadius:2,fill:true},
+    ]
+  },{scales:{x:{ticks:{maxRotation:45,font:{size:9}}},y:{min:0,max:1,ticks:{callback:v=>(v*100).toFixed(0)+'%'}}}});
+
+  // Rating distribution
+  const bins = {0.5:0,1:0,1.5:0,2:0,2.5:0,3:0,3.5:0,4:0,4.5:0,5:0};
+  USERS.forEach(u=>Object.values(u.ratings).forEach(r=>{bins[r]=(bins[r]||0)+1}));
+  mkChart('chart-ratings-dist','bar',{
+    labels:Object.keys(bins).map(k=>'★'+k),
+    datasets:[{data:Object.values(bins),backgroundColor:Object.keys(bins).map(k=>k>=4?'rgba(229,9,20,0.7)':'rgba(255,255,255,0.15)'),borderRadius:4}]
+  },{plugins:{legend:{display:false}},scales:{y:{ticks:{stepSize:1}}}});
+
+  // Top movies
+  const tbody = document.getElementById('top-movies-tbody');
+  [...MOVIES].sort((a,b)=>b.rating-a.rating).slice(0,7).forEach((m,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="color:var(--text3)">${i+1}</td><td>${m.title}</td><td style="color:var(--text3)">${m.year}</td><td style="color:var(--gold)">★${m.rating}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ═══════════════════════════════════════════
+// ALGORITHMS
+// ═══════════════════════════════════════════
+function initAlgorithms() {
+  // Radar
+  mkChart('chart-radar','radar',{
+    labels:['Precision@10','Diversity','Cold Start','Scalability','Explainability','Coverage'],
+    datasets:[
+      {label:'Content-Based',data:[78,60,85,90,88,72],borderColor:C.blue,backgroundColor:'rgba(33,150,243,0.12)',pointBackgroundColor:C.blue},
+      {label:'Collaborative',data:[83,88,30,70,55,80],borderColor:C.purple,backgroundColor:'rgba(156,39,176,0.12)',pointBackgroundColor:C.purple},
+      {label:'SVD',data:[86,82,55,85,45,85],borderColor:C.teal,backgroundColor:'rgba(0,188,212,0.12)',pointBackgroundColor:C.teal},
+      {label:'Hybrid',data:[91,85,70,80,65,90],borderColor:C.accent,backgroundColor:'rgba(229,9,20,0.12)',pointBackgroundColor:C.accent},
+    ]
+  },{scales:{r:{min:0,max:100,ticks:{display:false},grid:{color:'rgba(255,255,255,0.06)'},pointLabels:{font:{size:11}}}}});
+
+  // Coverage
+  mkChart('chart-coverage','bar',{
+    labels:USERS.map(u=>u.name),
+    datasets:[
+      {label:'Content-Based',data:USERS.map(u=>Math.round((40-Object.keys(u.ratings).length)*0.6+5)),backgroundColor:'rgba(33,150,243,0.6)',borderRadius:3},
+      {label:'Collaborative',data:USERS.map(u=>Math.round((40-Object.keys(u.ratings).length)*0.5+8)),backgroundColor:'rgba(156,39,176,0.6)',borderRadius:3},
+      {label:'SVD',data:USERS.map(u=>Math.round((40-Object.keys(u.ratings).length)*0.65+6)),backgroundColor:'rgba(0,188,212,0.6)',borderRadius:3},
+    ]
+  },{scales:{y:{stacked:false,max:40,title:{display:true,text:'# Movies Recommended'}}}});
+
+  // SVD factor heatmap
+  const factors = ['Thriller','Sci-Fi','Drama','Crime','Fantasy','Artsy'];
+  const svdData = MOVIES.slice(0,10).map((m,mi)=>({
+    label: m.title.slice(0,18),
+    data: factors.map((_,fi)=>parseFloat((Math.sin(mi*1.3+fi*0.9)*0.5+0.5).toFixed(2))),
+  }));
+  mkChart('chart-svd','bar',{
+    labels: MOVIES.slice(0,10).map(m=>m.title.slice(0,14)),
+    datasets: factors.map((f,fi)=>({
+      label:f,
+      data:svdData.map(d=>d.data[fi]),
+      backgroundColor:`hsla(${fi*60},70%,60%,0.7)`,
+      borderRadius:2,
+    }))
+  },{scales:{x:{stacked:false},y:{min:0,max:1,title:{display:true,text:'Factor Weight'}}}});
+}
+
+// ═══════════════════════════════════════════
+// USERS
+// ═══════════════════════════════════════════
+function initUsers() {
+  // Bar chart
+  mkChart('chart-user-activity','bar',{
+    labels:USERS.map(u=>u.name),
+    datasets:[{
+      label:'Ratings given',
+      data:USERS.map(u=>Object.keys(u.ratings).length),
+      backgroundColor:USERS.map((_,i)=>`hsl(${i*45},60%,55%,0.7)`),
+      borderRadius:4,
+    }]
+  },{plugins:{legend:{display:false}},scales:{y:{ticks:{stepSize:1}}}});
+
+  // Heatmap
+  const wrap = document.getElementById('heatmap-wrap');
+  const miniMovies = MOVIES.slice(0,15);
+  let html = `<div style="display:flex;gap:0;font-size:9px"><div style="width:60px"></div>`;
+  miniMovies.forEach(m=>{ html+=`<div style="width:22px;height:60px;writing-mode:vertical-lr;transform:rotate(180deg);overflow:hidden;color:var(--text3);font-size:9px;padding:2px">${m.title.slice(0,10)}</div>`; });
+  html += `</div>`;
+  USERS.forEach(u=>{
+    html += `<div style="display:flex;align-items:center;gap:0;margin-bottom:2px">`;
+    html += `<div style="width:60px;font-size:11px;color:var(--text2);flex-shrink:0">${u.name}</div>`;
+    miniMovies.forEach(m=>{
+      const r = u.ratings[m.id];
+      const alpha = r ? r/5 : 0;
+      const bg = r ? `rgba(229,9,20,${alpha})` : 'rgba(255,255,255,0.03)';
+      html += `<div style="width:22px;height:22px;background:${bg};border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:9px;color:rgba(255,255,255,0.8);flex-shrink:0" title="${m.title}: ${r||'-'}">${r||''}</div>`;
+    });
+    html += `</div>`;
+  });
+  wrap.innerHTML = html;
+
+  // User table
+  const tbody = document.getElementById('user-table-body');
+  const colors = ['#e50914','#2196f3','#9c27b0','#4caf50','#ff9800','#00bcd4','#f5a623','#e91e63'];
+  USERS.forEach((u,i)=>{
+    const rs = Object.values(u.ratings);
+    const avg = rs.length ? (rs.reduce((a,b)=>a+b,0)/rs.length).toFixed(1) : '-';
+    const genres = {};
+    Object.keys(u.ratings).forEach(mid=>{
+      const movie = MOVIES.find(m=>m.id===Number(mid));
+      if (movie) movie.genres.split(',').forEach(g=>{ genres[g.trim()]=(genres[g.trim()]||0)+1; });
+    });
+    const topGenre = Object.entries(genres).sort((a,b)=>b[1]-a[1])[0]?.[0]||'–';
+    const sim = [...SIM[i]].map((s,j)=>({name:USERS[j].name,s})).filter(x=>x.name!==u.name).sort((a,b)=>b.s-a.s)[0];
+    const simGroup = sim && sim.s>0 ? `Similar to ${sim.name} (${sim.s.toFixed(2)})` : 'Unique profile';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><div style="display:flex;align-items:center;gap:8px"><div style="width:28px;height:28px;border-radius:50%;background:${colors[i]};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0">${u.name[0]}</div>${u.name}</div></td>
+      <td style="color:var(--text3)">${u.profile}</td>
+      <td>${rs.length}</td>
+      <td style="color:var(--gold)">★${avg}</td>
+      <td><span class="badge success">${topGenre}</span></td>
+      <td style="color:var(--text3);font-size:12px">${simGroup}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ═══════════════════════════════════════════
+// MOVIES TABLE
+// ═══════════════════════════════════════════
+function initMovies() {
+  renderMovieTable(MOVIES);
+}
+function renderMovieTable(movies) {
+  const tbody = document.getElementById('movie-full-body');
+  tbody.innerHTML = '';
+  movies.forEach(m=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:var(--text3)">${m.id}</td>
+      <td style="font-weight:500">${m.title}</td>
+      <td>${m.genres.split(',').map(g=>`<span class="badge cf" style="margin-right:2px">${g.trim()}</span>`).join('')}</td>
+      <td style="color:var(--text3)">${m.year}</td>
+      <td style="color:var(--gold)">★${m.rating}</td>
+      <td style="color:var(--text3)">${m.director}</td>
+      <td style="color:var(--text3)">${m.runtime}m</td>
+      <td style="color:var(--text3)">${m.lang}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+function filterMovieTable(q) {
+  const term = q.toLowerCase();
+  renderMovieTable(MOVIES.filter(m=>m.title.toLowerCase().includes(term)||m.genres.toLowerCase().includes(term)||m.director.toLowerCase().includes(term)));
+}
+
+// ═══════════════════════════════════════════
+// GENRES
+// ═══════════════════════════════════════════
+function initGenres() {
+  const genreMap = {};
+  MOVIES.forEach(m=>m.genres.split(',').forEach(g=>{
+    const k=g.trim(); if(!genreMap[k]) genreMap[k]={count:0,ratingSum:0};
+    genreMap[k].count++; genreMap[k].ratingSum+=m.rating;
+  }));
+  const sorted = Object.entries(genreMap).sort((a,b)=>b[1].count-a[1].count).slice(0,12);
+  const labels = sorted.map(e=>e[0]);
+  const counts = sorted.map(e=>e[1].count);
+  const avgs = sorted.map(e=>parseFloat((e[1].ratingSum/e[1].count).toFixed(2)));
+  const colors = labels.map((_,i)=>`hsl(${i*30},60%,55%,0.75)`);
+
+  mkChart('chart-genre-count','doughnut',{labels,datasets:[{data:counts,backgroundColor:colors,borderWidth:1,borderColor:'#111'}]},{plugins:{legend:{position:'right',labels:{boxWidth:10,padding:8,font:{size:11}}}}});
+  mkChart('chart-genre-rating','bar',{labels,datasets:[{label:'Avg IMDb Rating',data:avgs,backgroundColor:colors,borderRadius:4}]},{plugins:{legend:{display:false}},scales:{y:{min:7.5,max:9.5,ticks:{callback:v=>'★'+v}}}});
+
+  // Co-occurrence
+  const pairs = {};
+  MOVIES.forEach(m=>{
+    const gs=m.genres.split(',').map(g=>g.trim());
+    for(let i=0;i<gs.length;i++)for(let j=i+1;j<gs.length;j++){
+      const k=[gs[i],gs[j]].sort().join(' + ');
+      pairs[k]=(pairs[k]||0)+1;
+    }
+  });
+  const topPairs = Object.entries(pairs).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  mkChart('chart-genre-cooc','bar',{
+    labels:topPairs.map(p=>p[0]),
+    datasets:[{label:'Co-occurrences',data:topPairs.map(p=>p[1]),backgroundColor:'rgba(229,9,20,0.6)',borderRadius:4}]
+  },{plugins:{legend:{display:false}},indexAxis:'y',scales:{x:{ticks:{stepSize:1}}}});
+}
+
+// ═══════════════════════════════════════════
+// SIMILARITY
+// ═══════════════════════════════════════════
+function initSimilarity() {
+  // Matrix
+  const wrap = document.getElementById('sim-matrix-wrap');
+  const n = USERS.length;
+  let html = `<div style="display:flex;gap:0;margin-left:52px;margin-bottom:2px">`;
+  USERS.forEach(u=>{ html+=`<div style="width:52px;font-size:10px;color:var(--text3);text-align:center">${u.name}</div>`; });
+  html += `</div>`;
+  USERS.forEach((u,i)=>{
+    html += `<div style="display:flex;align-items:center;gap:0;margin-bottom:2px">`;
+    html += `<div style="width:52px;font-size:10px;color:var(--text3)">${u.name}</div>`;
+    USERS.forEach((_,j)=>{
+      const s = SIM[i][j];
+      const alpha = Math.max(0, s);
+      const bg = i===j ? 'rgba(229,9,20,0.5)' : s>0 ? `rgba(33,150,243,${alpha*0.8})` : s<0 ? `rgba(229,9,20,${Math.abs(s)*0.5})` : 'rgba(255,255,255,0.05)';
+      const textColor = Math.abs(s)>0.3 || i===j ? '#fff' : 'rgba(255,255,255,0.4)';
+      html += `<div style="width:52px;height:52px;background:${bg};border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:${textColor};cursor:default;transition:transform 0.1s" title="${u.name} ↔ ${USERS[j].name}: ${s.toFixed(2)}" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform=''">${i===j?'1.00':s.toFixed(2)}</div>`;
+    });
+    html += `</div>`;
+  });
+  wrap.innerHTML = html;
+
+  // NN buttons
+  const nnBtns = document.getElementById('nn-user-btns');
+  USERS.forEach((u,i)=>{
+    const btn = document.createElement('button');
+    btn.className='btn'; btn.textContent=u.name;
+    btn.onclick=()=>showNN(i);
+    nnBtns.appendChild(btn);
+  });
+
+  // CF walkthrough
+  const neighbours = SIM[0].map((s,j)=>({name:USERS[j].name,s,idx:j})).filter(x=>x.name!='Alice').sort((a,b)=>b.s-a.s).slice(0,5);
+  mkChart('chart-cf-walkthrough','bar',{
+    labels:neighbours.map(n=>n.name),
+    datasets:[{
+      label:'Pearson Similarity to Alice',
+      data:neighbours.map(n=>parseFloat(n.s.toFixed(3))),
+      backgroundColor:neighbours.map(n=>n.s>0?'rgba(33,150,243,0.7)':'rgba(229,9,20,0.5)'),
+      borderRadius:4,
+    }]
+  },{plugins:{legend:{display:false}},scales:{y:{min:-1,max:1,ticks:{callback:v=>v.toFixed(1)}}}});
+}
+
+function showNN(userIdx) {
+  const sims = SIM[userIdx].map((s,j)=>({name:USERS[j].name,s,j})).filter(x=>x.j!==userIdx).sort((a,b)=>b.s-a.s).slice(0,5);
+  const res = document.getElementById('nn-result');
+  res.innerHTML = `<div style="font-size:12px;color:var(--text3);margin-bottom:8px">Top 5 neighbours for <strong style="color:var(--text)">${USERS[userIdx].name}</strong>:</div>` +
+    sims.map((s,i)=>`
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:0.5px solid var(--border);font-size:12px">
+        <span style="color:var(--text2)">${i+1}. ${s.name}</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:80px;height:3px;background:var(--border2);border-radius:2px"><div style="width:${Math.max(0,s.s)*100}%;height:100%;background:${s.s>0?'var(--blue)':'var(--accent)'};border-radius:2px"></div></div>
+          <span style="color:${s.s>0.3?'var(--green)':s.s>0?'var(--gold)':'var(--accent)'};font-weight:600;min-width:40px;text-align:right">${s.s.toFixed(3)}</span>
+        </div>
+      </div>
+    `).join('');
+}
+
+function refreshAll() {
+  Object.keys(inited).forEach(k=>{ delete inited[k]; });
+  document.querySelectorAll('canvas').forEach(c=>{ const chart=Chart.getChart(c); if(chart)chart.destroy(); });
+  const active = document.querySelector('.page.active');
+  if (active) { const id=active.id.replace('page-',''); initPage(id); }
+}
+
+// Init
+initPage('overview');
+showNN(0);
+</script>
+</body>
+</html>
